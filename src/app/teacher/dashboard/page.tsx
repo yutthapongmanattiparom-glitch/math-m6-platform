@@ -98,7 +98,7 @@ export default async function TeacherDashboardPage() {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
             ห้องเรียนของฉัน
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -127,7 +127,10 @@ export default async function TeacherDashboardPage() {
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
           {classroomsWithCount.map((classroom) => (
-            <Card key={classroom.id} className="flex flex-col justify-between">
+            <Card
+              key={classroom.id}
+              className="flex flex-col justify-between transition-[border-color,box-shadow] duration-150 hover:border-primary/40 hover:shadow-sm"
+            >
               <CardHeader className="space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <CardTitle className="text-lg leading-snug">
@@ -155,7 +158,7 @@ export default async function TeacherDashboardPage() {
               </CardHeader>
 
               <CardContent className="space-y-3">
-                <div className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2">
+                <div className="flex items-center justify-between rounded-lg border border-border/80 bg-secondary/55 px-3 py-2">
                   <span className="text-xs font-medium text-muted-foreground">
                     รหัสเข้าร่วม
                   </span>

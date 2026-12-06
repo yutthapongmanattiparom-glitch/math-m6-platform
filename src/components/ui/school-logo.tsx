@@ -16,7 +16,7 @@ export function SchoolLogo({ size = "sm", className }: SchoolLogoProps) {
   return (
     <div
       className={cn(
-        "shrink-0 overflow-hidden rounded-full border border-slate-200 bg-white shadow-xs",
+        "shrink-0 overflow-hidden rounded-full border border-border bg-white shadow-xs ring-2 ring-sky-500/15",
         SIZE_CLASSES[size],
         className
       )}

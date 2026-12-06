@@ -1,100 +1,130 @@
 import Link from "next/link";
-import { BookOpen, Calculator, GraduationCap, ShieldCheck } from "lucide-react";
+import { ArrowRight, BookOpen, FileSpreadsheet, PenTool } from "lucide-react";
+import { HomeMathPreview } from "@/components/home/home-math-preview";
+import { Button } from "@/components/ui/button";
 import { SchoolLogo } from "@/components/ui/school-logo";
 
 export default function HomePage() {
   return (
-    <main className="min-h-screen bg-gradient-to-b from-slate-50 via-white to-slate-50">
-      <div className="mx-auto flex max-w-5xl flex-col px-4 py-10 sm:px-6 lg:px-8">
-        <header className="flex items-center justify-between border-b border-slate-200 pb-6">
-          <div className="flex items-center gap-3">
+    <main className="min-h-screen bg-background text-foreground">
+      {/* Subtle SKT Rose-Sky heritage hairline */}
+      <div
+        aria-hidden="true"
+        className="h-[3px] w-full bg-gradient-to-r from-pink-400/80 via-sky-400/85 to-primary"
+      />
+
+      <div className="mx-auto flex max-w-6xl flex-col px-4 py-6 sm:px-6 lg:px-8">
+        <header className="flex items-center justify-between border-b border-border pb-5">
+          <div className="flex items-center gap-3.5">
             <SchoolLogo size="md" />
             <div>
-              <p className="text-base font-semibold text-slate-900">
+              <p className="text-base font-bold tracking-tight text-foreground">
                 คณิตศาสตร์ ม.6
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-muted-foreground">
                 โรงเรียนสวนกุหลาบวิทยาลัย ธนบุรี
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-3">
-            <Link
-              href="/login"
-              className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-            >
-              เข้าสู่ระบบ
+
+          <div className="flex items-center gap-2.5">
+            <Link href="/login">
+              <Button variant="outline" size="sm">
+                เข้าสู่ระบบ
+              </Button>
             </Link>
-            <Link
-              href="/register"
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow-sm transition hover:opacity-90"
-            >
-              ลงทะเบียน
+            <Link href="/register">
+              <Button size="sm">ลงทะเบียนใช้งาน</Button>
             </Link>
           </div>
         </header>
 
-        <section className="py-16 text-center">
-          <span className="inline-flex items-center gap-2 rounded-full border border-blue-200 bg-blue-50 px-3.5 py-1 text-xs font-medium text-blue-700">
-            <GraduationCap className="h-3.5 w-3.5" />
-            หลักสูตรแกนกลางฯ สสวท. มัธยมศึกษาปีที่ 6
-          </span>
-          <h1 className="mt-6 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-            ห้องเรียนและระบบวัดประเมินผลคณิตศาสตร์ ม.6
-          </h1>
-          <p className="mx-auto mt-4 max-w-2xl text-base text-slate-600">
-            จัดการห้องเรียนออนไลน์ ส่งรหัสเข้าร่วมห้องสำหรับนักเรียน
-            พร้อมรองรับบทเรียนสมการคณิตศาสตร์ การสอบออนไลน์ และการตรวจให้คะแนนอย่างเป็นระบบ
-          </p>
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-4">
-            <Link
-              href="/register"
-              className="rounded-lg bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-90"
-            >
-              เริ่มต้นใช้งานฟรี
-            </Link>
-            <Link
-              href="/login"
-              className="rounded-lg border border-slate-300 bg-white px-6 py-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
-            >
-              เข้าสู่ระบบด้วยบัญชีที่มีอยู่
-            </Link>
+        {/* Asymmetric editorial + live math workbench hero */}
+        <section className="grid items-center gap-10 py-12 lg:grid-cols-12 lg:gap-12 lg:py-16">
+          <div className="space-y-6 lg:col-span-7">
+            <p className="text-sm font-semibold text-primary">
+              กลุ่มสาระการเรียนรู้คณิตศาสตร์ • หลักสูตรแกนกลางฯ สสวท.
+            </p>
+
+            <h1 className="text-3xl font-bold leading-[1.2] tracking-tight text-foreground sm:text-4xl lg:text-[2.65rem]">
+              ระบบห้องเรียน บทเรียนสมการ และประเมินผลคณิตศาสตร์ ม.6
+            </h1>
+
+            <p className="max-w-xl text-base leading-relaxed text-muted-foreground">
+              ออกแบบให้สบายตาสำหรับการอ่านสัญลักษณ์ทางคณิตศาสตร์ รองรับการสอนหน้าชั้นเรียน
+              การสอบปรนัย–อัตนัยพร้อมแนบภาพวิธีทำ และการทบทวนข้อที่ตอบผิดรายบุคคลสำหรับนักเรียนโรงเรียนสวนกุหลาบวิทยาลัย ธนบุรี
+            </p>
+
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              <Link href="/login">
+                <Button size="lg" className="gap-2">
+                  <span>เข้าสู่ระบบ</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+              <Link href="/register">
+                <Button variant="outline" size="lg">
+                  ลงทะเบียนใช้งาน
+                </Button>
+              </Link>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5">
+            <HomeMathPreview />
           </div>
         </section>
 
-        <section className="grid gap-6 sm:grid-cols-3">
-          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
-              <BookOpen className="h-5 w-5" />
+        {/* Shared editorial workflow surface (avoids repetitive isolated cards) */}
+        <section
+          aria-label="โครงสร้างการเรียนรู้และการวัดผล"
+          className="mb-10 overflow-hidden rounded-xl border border-border bg-card shadow-[0_1px_3px_rgba(22,30,46,0.04)]"
+        >
+          <div className="grid divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0">
+            <div className="space-y-2.5 p-6">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-xs font-semibold text-primary">
+                  01
+                </span>
+                <BookOpen className="h-4 w-4 text-muted-foreground" />
+              </div>
+              <h2 className="text-base font-semibold text-foreground">
+                บทเรียนและโหมดสอนหน้าห้อง
+              </h2>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                แสดงสมการ KaTeX คมชัดทั้งพื้นฐานและเพิ่มเติม รองรับสื่อกราฟ GeoGebra / Desmos และโหมดนำเสนอบนโปรเจกเตอร์
+              </p>
             </div>
-            <h2 className="mt-4 text-base font-semibold text-slate-900">
-              จัดการห้องเรียนง่ายด้วยรหัส 6 หลัก
-            </h2>
-            <p className="mt-2 text-sm text-slate-600">
-              ครูสร้างห้องเรียนตามปีการศึกษาและภาคเรียน พร้อมสุ่มรหัส 6 หลักให้นักเรียนกดเข้าร่วมได้ทันที
-            </p>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
-              <Calculator className="h-5 w-5" />
+
+            <div className="space-y-2.5 p-6">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-xs font-semibold text-primary">
+                  02
+                </span>
+                <PenTool className="h-4 w-4 text-muted-foreground" />
+              </div>
+              <h2 className="text-base font-semibold text-foreground">
+                สอบปรนัย–อัตนัยและตรวจตาม Rubric
+              </h2>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                บันทึกร่างคำตอบในเครื่องอัตโนมัติ แนบรูปถ่ายลายมือวิธีทำเข้าคลังโรงเรียน และตรวจให้คะแนนรายขั้นตอน
+              </p>
             </div>
-            <h2 className="mt-4 text-base font-semibold text-slate-900">
-              ออกแบบเพื่อคณิตศาสตร์ ม.6 โดยเฉพาะ
-            </h2>
-            <p className="mt-2 text-sm text-slate-600">
-              รองรับทั้งบทเรียน สมการคณิตศาสตร์ และระบบประเมินผลรายทักษะในลำดับขั้นต่อไป
-            </p>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-6 shadow-xs">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
-              <ShieldCheck className="h-5 w-5" />
+
+            <div className="space-y-2.5 p-6">
+              <div className="flex items-center justify-between">
+                <span className="font-mono text-xs font-semibold text-primary">
+                  03
+                </span>
+                <FileSpreadsheet className="h-4 w-4 text-muted-foreground" />
+              </div>
+              <h2 className="text-base font-semibold text-foreground">
+                คลังทบทวนข้อผิดและส่งออก ปพ.5
+              </h2>
+              <p className="text-sm leading-relaxed text-muted-foreground">
+                รวบรวมโจทย์ที่นักเรียนทำผิดแยกตามบทเรียนเพื่อทบทวนซ้ำ พร้อมส่งออกตารางคะแนนภาษาไทยสำหรับกรอก ปพ.5
+              </p>
             </div>
-            <h2 className="mt-4 text-base font-semibold text-slate-900">
-              แยกสิทธิ์ครูและนักเรียนปลอดภัย
-            </h2>
-            <p className="mt-2 text-sm text-slate-600">
-              ควบคุมการเข้าถึงข้อมูลด้วย Row-Level Security (RLS) แยกตามโรงเรียนและบทบาทผู้ใช้
-            </p>
           </div>
         </section>
       </div>

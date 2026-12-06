@@ -30,34 +30,72 @@
   --radius-xl: calc(var(--radius) + 4px);
 }
 
+/*
+ * Warm Academic Paper & Calm Cobalt System
+ * Calibrated for extended mathematical reading (low-glare ivory ground + crisp >14:1 ink contrast)
+ * with subtle Suankularb Wittayalai Thonburi heritage accents.
+ */
 :root {
   --radius: 0.625rem;
-  --background: oklch(0.99 0.002 247.858);
-  --foreground: oklch(0.17 0.02 260);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.17 0.02 260);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.17 0.02 260);
-  --primary: oklch(0.45 0.16 255);
-  --primary-foreground: oklch(0.99 0.002 247.858);
-  --secondary: oklch(0.96 0.01 250);
-  --secondary-foreground: oklch(0.24 0.03 255);
-  --muted: oklch(0.96 0.008 250);
-  --muted-foreground: oklch(0.5 0.02 255);
-  --accent: oklch(0.94 0.02 250);
-  --accent-foreground: oklch(0.24 0.03 255);
-  --destructive: oklch(0.58 0.22 25);
-  --destructive-foreground: oklch(0.99 0 0);
-  --border: oklch(0.91 0.01 250);
-  --input: oklch(0.91 0.01 250);
-  --ring: oklch(0.45 0.16 255);
+  --background: #F7F6F1;
+  --foreground: #161E2E;
+  --card: #FFFFFF;
+  --card-foreground: #161E2E;
+  --popover: #FFFFFF;
+  --popover-foreground: #161E2E;
+  --primary: #1D4ED8;
+  --primary-foreground: #FFFFFF;
+  --secondary: #EFECE4;
+  --secondary-foreground: #1E293B;
+  --muted: #F1EFE8;
+  --muted-foreground: #525E70;
+  --accent: #E8EEF9;
+  --accent-foreground: #1E3A8A;
+  --destructive: #BE123C;
+  --destructive-foreground: #FFFFFF;
+  --border: #DFDCD2;
+  --input: #D5D1C5;
+  --ring: #1D4ED8;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
+
   body {
-    @apply bg-background text-foreground font-sans antialiased;
+    @apply bg-background text-foreground font-sans antialiased selection:bg-primary/15 selection:text-foreground;
+  }
+
+  /* Guarantee crisp, unobstructed mathematical rendering */
+  .katex {
+    color: #111827;
+    font-size: 1.06em;
+  }
+
+  .katex-display {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 0.25rem 0;
+  }
+}
+
+/* Subtle engineering graph-paper surface strictly for isolated math specimen boxes */
+.math-grid-surface {
+  background-color: #FCFBF8;
+  background-image:
+    linear-gradient(to right, rgba(29, 78, 216, 0.045) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(29, 78, 216, 0.045) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

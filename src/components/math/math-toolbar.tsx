@@ -117,7 +117,7 @@ export function MathToolbar({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-1.5 rounded-t-lg border border-b-0 bg-slate-50 px-2.5 py-2">
+    <div className="flex flex-wrap items-center gap-1.5 rounded-t-lg border border-b-0 border-input bg-secondary/70 px-2.5 py-2">
       <span className="mr-1 text-xs font-medium text-muted-foreground">
         แทรกสมการ ม.6:
       </span>
@@ -130,7 +130,7 @@ export function MathToolbar({
           title={snippet.title}
           disabled={disabled}
           onClick={() => insertSnippet(snippet)}
-          className="h-7 bg-white px-2 font-mono text-xs hover:bg-primary/5 hover:text-primary"
+          className="h-7 rounded-md border-border bg-card px-2 font-mono text-xs shadow-[0_1px_0_rgba(16,24,40,0.08)] hover:border-primary/50 hover:bg-accent/60 hover:text-accent-foreground active:translate-y-px"
         >
           {snippet.label}
         </Button>

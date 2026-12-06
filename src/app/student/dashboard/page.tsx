@@ -63,7 +63,7 @@ export default async function StudentDashboardPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
           แดชบอร์ดนักเรียน
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -75,7 +75,7 @@ export default async function StudentDashboardPage() {
 
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-slate-900">
+          <h2 className="text-lg font-semibold text-foreground">
             ห้องเรียนที่เข้าร่วมแล้ว ({enrolledClassrooms.length})
           </h2>
         </div>
@@ -99,7 +99,10 @@ export default async function StudentDashboardPage() {
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {enrolledClassrooms.map((classroom) => (
-              <Card key={classroom.id}>
+              <Card
+                key={classroom.id}
+                className="transition-[border-color,box-shadow] duration-150 hover:border-primary/35 hover:shadow-sm"
+              >
                 <CardHeader className="space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <CardTitle className="text-lg leading-snug">

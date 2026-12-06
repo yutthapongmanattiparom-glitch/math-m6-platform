@@ -51,7 +51,7 @@ export default async function StudentLessonsPage() {
   return (
     <div className="space-y-8">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
           บทเรียนคณิตศาสตร์ ม.6
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
@@ -96,7 +96,7 @@ export default async function StudentLessonsPage() {
                   const topicLessons = lessonsByTopic.get(topic.id) ?? [];
                   return (
                     <Card key={topic.id}>
-                      <CardHeader className="border-b bg-slate-50/60 pb-4">
+                      <CardHeader className="border-b border-border/80 bg-secondary/45 pb-4">
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <CardTitle className="text-lg">
@@ -121,7 +121,7 @@ export default async function StudentLessonsPage() {
                             className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
                           >
                             <div className="min-w-0 space-y-1">
-                              <p className="truncate font-medium text-slate-900">
+                              <p className="truncate font-medium text-foreground">
                                 {lesson.title}
                               </p>
                               <div className="flex items-center gap-3 text-xs text-muted-foreground">

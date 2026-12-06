@@ -30,19 +30,28 @@ export default async function StudentLayout({
     redirect("/teacher/dashboard");
   }
 
-  const { data: school } = await supabase
-    .from("schools")
-    .select("name")
-    .eq("id", profile.school_id)
-    .maybeSingle();
+  const [{ data: school }, { count: unresolvedMistakesCount }] =
+    await Promise.all([
+      supabase
+        .from("schools")
+        .select("name")
+        .eq("id", profile.school_id)
+        .maybeSingle(),
+      supabase
+        .from("mistake_bank")
+        .select("id", { count: "exact", head: true })
+        .eq("student_id", user.id)
+        .eq("is_resolved", false),
+    ]);
 
   return (
-    <div className="min-h-screen bg-slate-50/70">
+    <div className="min-h-screen bg-background">
       <DashboardHeader
         fullName={profile.full_name}
         role={profile.role}
         schoolName={school?.name ?? "โรงเรียนสวนกุหลาบวิทยาลัย ธนบุรี"}
         homeHref="/student/dashboard"
+        unresolvedMistakesCount={unresolvedMistakesCount ?? 0}
       />
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
         {children}

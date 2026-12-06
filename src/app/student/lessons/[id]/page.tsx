@@ -66,16 +66,16 @@ export default async function StudentLessonDetailPage({
           )}
         </div>
 
-        <h1 className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
           {lesson.title}
         </h1>
       </div>
 
       <Card>
-        <CardContent className="pt-6">
+        <CardContent className="pt-6 sm:px-8 sm:py-8">
           <MathContent
             content={lesson.content_md_latex}
-            className="text-base sm:text-lg"
+            className="text-base leading-relaxed sm:text-lg"
           />
         </CardContent>
       </Card>

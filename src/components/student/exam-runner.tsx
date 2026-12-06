@@ -2,7 +2,16 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Camera, CheckCircle2, Clock, ImagePlus, Loader2, Send, Trash2 } from "lucide-react";
+import {
+  Camera,
+  CheckCircle2,
+  Clock,
+  Flag,
+  ImagePlus,
+  Loader2,
+  Send,
+  Trash2,
+} from "lucide-react";
 import { submitAssessmentAction } from "@/app/actions/assessment";
 import { MathContent } from "@/components/math/math-content";
 import { Alert } from "@/components/ui/alert";
@@ -78,6 +87,7 @@ export function ExamRunner({
   const draftKey = `exam_draft:${assessmentId}:${studentId}`;
 
   const [answers, setAnswers] = useState<DraftMap>({});
+  const [flaggedIds, setFlaggedIds] = useState<Record<string, boolean>>({});
   const [uploadedImages, setUploadedImages] = useState<
     Record<string, UploadedImageState>
   >(initialUploadedImages);
@@ -340,16 +350,29 @@ export function ExamRunner({
     void performSubmit(false);
   }
 
+  function toggleFlag(questionId: string) {
+    setFlaggedIds((prev) => ({
+      ...prev,
+      [questionId]: !prev[questionId],
+    }));
+  }
+
   const answeredCount = questions.filter(isQuestionAnswered).length;
+  const progressPercent =
+    questions.length > 0
+      ? Math.round((answeredCount / questions.length) * 100)
+      : 0;
 
   return (
     <div className="space-y-6">
-      <div className="sticky top-16 z-20 rounded-xl border bg-background/95 p-4 shadow-sm backdrop-blur">
+      <div className="sticky top-16 z-20 rounded-xl border border-border bg-card/95 p-4 shadow-sm backdrop-blur-md">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-lg font-bold sm:text-xl">{title}</h1>
-            <p className="text-xs text-muted-foreground">
-              ตอบแล้ว {answeredCount} / {questions.length} ข้อ (บันทึกร่างในเครื่องอัตโนมัติ)
+            <h1 className="text-lg font-bold tracking-tight sm:text-xl">
+              {title}
+            </h1>
+            <p className="text-xs tabular-nums text-muted-foreground">
+              ตอบแล้ว {answeredCount} / {questions.length} ข้อ ({progressPercent}%) • บันทึกร่างในเครื่องอัตโนมัติ
             </p>
           </div>
 
@@ -357,7 +380,7 @@ export function ExamRunner({
             {remainingSec !== null ? (
               <Badge
                 variant={remainingSec <= 60 ? "destructive" : "secondary"}
-                className="gap-1.5 px-3 py-1.5 font-mono text-sm"
+                className="gap-1.5 px-3 py-1.5 font-mono text-sm tabular-nums"
               >
                 <Clock className="h-4 w-4" />
                 {formatSeconds(remainingSec)}
@@ -384,18 +407,36 @@ export function ExamRunner({
           </div>
         </div>
 
-        <div className="mt-3 flex flex-wrap gap-1.5">
+        {/* Completion progress bar */}
+        <div
+          aria-hidden="true"
+          className="mt-3 h-1.5 w-full overflow-hidden rounded-full bg-secondary"
+        >
+          <div
+            style={{ width: `${progressPercent}%` }}
+            className="h-full rounded-full bg-primary transition-[width] duration-300 ease-out"
+          />
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
           {questions.map((q, idx) => {
             const isAnswered = isQuestionAnswered(q);
+            const isFlagged = Boolean(flaggedIds[q.questionId]);
             return (
               <a
                 key={q.questionId}
                 href={`#question-${idx + 1}`}
+                title={
+                  isFlagged
+                    ? `ข้อที่ ${idx + 1} (ปักธงทบทวน)`
+                    : `ข้อที่ ${idx + 1}`
+                }
                 className={cn(
-                  "inline-flex h-7 w-7 items-center justify-center rounded-md border text-xs font-medium transition-colors",
+                  "relative inline-flex h-7 w-7 items-center justify-center rounded-md border text-xs font-medium tabular-nums transition-colors",
                   isAnswered
                     ? "border-primary bg-primary text-primary-foreground"
-                    : "border-border bg-background text-muted-foreground hover:bg-muted"
+                    : "border-border bg-background text-muted-foreground hover:bg-secondary",
+                  isFlagged && "ring-2 ring-amber-400 ring-offset-1"
                 )}
               >
                 {idx + 1}
@@ -431,7 +472,26 @@ export function ExamRunner({
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between gap-2">
                   <CardTitle className="text-base">ข้อที่ {idx + 1}</CardTitle>
-                  <Badge variant="outline">{q.maxScore} คะแนน</Badge>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => toggleFlag(q.questionId)}
+                      className={cn(
+                        "inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors",
+                        flaggedIds[q.questionId]
+                          ? "border-amber-300 bg-amber-50 text-amber-800"
+                          : "border-transparent text-muted-foreground hover:bg-secondary hover:text-foreground"
+                      )}
+                    >
+                      <Flag className="h-3.5 w-3.5" />
+                      <span>
+                        {flaggedIds[q.questionId] ? "ปักธงแล้ว" : "ปักธงทบทวน"}
+                      </span>
+                    </button>
+                    <Badge variant="outline" className="tabular-nums">
+                      {q.maxScore} คะแนน
+                    </Badge>
+                  </div>
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">

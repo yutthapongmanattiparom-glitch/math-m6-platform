@@ -35,7 +35,11 @@ export function RegisterForm() {
   );
 
   return (
-    <Card className="w-full max-w-md shadow-sm">
+    <Card className="w-full max-w-md overflow-hidden shadow-sm">
+      <div
+        aria-hidden="true"
+        className="h-1 w-full bg-gradient-to-r from-pink-400/80 via-sky-400/80 to-primary"
+      />
       <CardHeader className="space-y-1">
         <CardTitle className="text-xl">ลงทะเบียนผู้ใช้งานใหม่</CardTitle>
         <CardDescription>
