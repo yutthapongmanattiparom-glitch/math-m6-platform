@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Edit, Plus } from "lucide-react";
 import { MathContent } from "@/components/math/math-content";
+import { BulkImportQuestionsDialog } from "@/components/questions/bulk-import-dialog";
 import { DeleteQuestionButton } from "@/components/questions/delete-question-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -68,12 +69,15 @@ export default async function TeacherQuestionsPage({
             สร้างและจัดการโจทย์ปรนัยและเติมคำตอบสั้นพร้อมเฉลยวิธีทำ
           </p>
         </div>
-        <Link href="/teacher/questions/new">
-          <Button>
-            <Plus className="h-4 w-4" />
-            เพิ่มโจทย์ใหม่
-          </Button>
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <BulkImportQuestionsDialog topics={topics ?? []} />
+          <Link href="/teacher/questions/new">
+            <Button>
+              <Plus className="h-4 w-4" />
+              เพิ่มโจทย์ใหม่
+            </Button>
+          </Link>
+        </div>
       </div>
 
       <Card>

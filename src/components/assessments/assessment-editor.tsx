@@ -39,6 +39,7 @@ export interface InitialAssessmentData {
   resultsReleased: boolean;
   shuffleQuestions: boolean;
   shuffleChoices: boolean;
+  trackTabSwitches: boolean;
   items: Array<{ questionId: string; maxScore: number }>;
 }
 
@@ -100,6 +101,9 @@ export function AssessmentEditor({
   );
   const [shuffleChoices, setShuffleChoices] = useState(
     initialData?.shuffleChoices ?? false
+  );
+  const [trackTabSwitches, setTrackTabSwitches] = useState(
+    initialData?.trackTabSwitches ?? false
   );
 
   const [selectedItems, setSelectedItems] = useState<
@@ -187,6 +191,7 @@ export function AssessmentEditor({
       resultsReleased,
       shuffleQuestions,
       shuffleChoices,
+      trackTabSwitches,
       items: selectedItems,
     };
 
@@ -345,7 +350,12 @@ export function AssessmentEditor({
                 onChange={(e) => setShuffleQuestions(e.target.checked)}
                 className="h-4 w-4 accent-primary"
               />
-              <span>สุ่มลำดับข้อสอบสำหรับนักเรียนแต่ละคน</span>
+              <div>
+                <p className="font-medium">สุ่มลำดับข้อสอบ</p>
+                <p className="text-xs text-muted-foreground">
+                  สลับลำดับข้อต่างกันในแต่ละคน (รีเฟรชแล้วลำดับเดิม)
+                </p>
+              </div>
             </label>
 
             <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border p-3 text-sm">
@@ -355,7 +365,27 @@ export function AssessmentEditor({
                 onChange={(e) => setShuffleChoices(e.target.checked)}
                 className="h-4 w-4 accent-primary"
               />
-              <span>สุ่มลำดับตัวเลือก ก–ง</span>
+              <div>
+                <p className="font-medium">สุ่มลำดับตัวเลือก (ปรนัย)</p>
+                <p className="text-xs text-muted-foreground">
+                  สลับลำดับตัวเลือก ก–ง โดยคงเฉลยที่ถูกต้องตามเดิม
+                </p>
+              </div>
+            </label>
+
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border p-3 text-sm sm:col-span-2">
+              <input
+                type="checkbox"
+                checked={trackTabSwitches}
+                onChange={(e) => setTrackTabSwitches(e.target.checked)}
+                className="h-4 w-4 accent-primary"
+              />
+              <div>
+                <p className="font-medium">บันทึกประวัติการสลับหน้าจอ</p>
+                <p className="text-xs text-muted-foreground">
+                  บันทึกจำนวนครั้งและวันเวลาหากนักเรียนสลับแท็บหรือพับหน้าต่างระหว่างทำสอบ (ยกเว้นขณะเลือก/ถ่ายรูปวิธีทำ)
+                </p>
+              </div>
             </label>
           </div>
         </CardContent>

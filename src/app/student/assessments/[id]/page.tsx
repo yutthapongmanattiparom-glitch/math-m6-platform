@@ -13,6 +13,7 @@ import {
 import { StartAssessmentButton } from "@/components/student/start-assessment-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { parseAnnotationsMap } from "@/lib/annotations/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -36,7 +37,7 @@ export default async function StudentAssessmentDetailPage({
   const { data: assessment } = await supabase
     .from("assessments")
     .select(
-      "id, classroom_id, title, description, mode, time_limit_min, open_at, close_at, is_published, results_released"
+      "id, classroom_id, title, description, mode, time_limit_min, open_at, close_at, is_published, results_released, shuffle_questions, shuffle_choices, track_tab_switches, config_json"
     )
     .eq("id", id)
     .eq("is_published", true)
@@ -68,7 +69,7 @@ export default async function StudentAssessmentDetailPage({
           .order("order_index", { ascending: true }),
         supabase
           .from("submission_answers")
-          .select("id, question_id, answer_json, image_keys_json, auto_score, final_score, teacher_feedback")
+          .select("id, question_id, answer_json, image_keys_json, auto_score, final_score, teacher_feedback, annotation_json")
           .eq("submission_id", submission.id),
       ]);
 
@@ -137,6 +138,7 @@ export default async function StudentAssessmentDetailPage({
           studentChoiceId: ansJson.choice_id,
           studentText: ansJson.text_latex,
           imageKeys,
+          annotations: parseAnnotationsMap(ans?.annotation_json),
           earnedScore: Number(ans?.final_score ?? ans?.auto_score ?? 0),
           isPendingGrading: qType === "subjective" && ans?.final_score === null,
           teacherFeedback: ans?.teacher_feedback ?? null,
@@ -270,6 +272,26 @@ export default async function StudentAssessmentDetailPage({
     };
   });
 
+  const configJson = (assessment.config_json ?? {}) as {
+    shuffle_questions?: boolean;
+    shuffle_choices?: boolean;
+  };
+  const shuffleQuestions =
+    assessment.shuffle_questions ?? Boolean(configJson.shuffle_questions);
+  const shuffleChoices =
+    assessment.shuffle_choices ?? Boolean(configJson.shuffle_choices);
+  const trackTabSwitches = Boolean(assessment.track_tab_switches);
+
+  const initialDraftAnswers =
+    submission.draft_answers &&
+    typeof submission.draft_answers === "object" &&
+    !Array.isArray(submission.draft_answers)
+      ? (submission.draft_answers as Record<
+          string,
+          { choiceId?: string; textLatex?: string }
+        >)
+      : undefined;
+
   return (
     <ExamRunner
       assessmentId={assessment.id}
@@ -282,6 +304,11 @@ export default async function StudentAssessmentDetailPage({
       closeAt={assessment.close_at}
       questions={examQuestions}
       initialUploadedImages={initialUploadedImages}
+      initialDraftAnswers={initialDraftAnswers}
+      shuffleQuestions={shuffleQuestions}
+      shuffleChoices={shuffleChoices}
+      trackTabSwitches={trackTabSwitches}
+      initialTabSwitchCount={Number(submission.tab_switch_count ?? 0)}
     />
   );
 }

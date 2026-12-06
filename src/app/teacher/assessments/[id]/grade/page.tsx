@@ -7,6 +7,7 @@ import {
   type GradingSubmissionItem,
 } from "@/components/assessments/grading-studio";
 import { Button } from "@/components/ui/button";
+import { parseAnnotationsMap } from "@/lib/annotations/types";
 import { createClient } from "@/lib/supabase/server";
 
 interface TeacherGradePageProps {
@@ -24,7 +25,7 @@ export default async function TeacherGradePage({
 
   const { data: assessment } = await supabase
     .from("assessments")
-    .select("id, title, classroom_id, classrooms(name)")
+    .select("id, title, classroom_id, track_tab_switches, classrooms(name)")
     .eq("id", id)
     .maybeSingle();
 
@@ -51,7 +52,7 @@ export default async function TeacherGradePage({
       supabase
         .from("submissions")
         .select(
-          "id, student_id, status, submitted_at, total_score, max_possible_score"
+          "id, student_id, status, submitted_at, total_score, max_possible_score, tab_switch_count, tab_switch_logs"
         )
         .eq("assessment_id", assessment.id)
         .in("status", ["submitted", "ai_graded", "verified"]),
@@ -113,7 +114,7 @@ export default async function TeacherGradePage({
       ? await supabase
           .from("submission_answers")
           .select(
-            "id, submission_id, question_id, answer_json, image_keys_json, final_score, rubric_scores_json, teacher_feedback"
+            "id, submission_id, question_id, answer_json, image_keys_json, final_score, rubric_scores_json, teacher_feedback, annotation_json"
           )
           .in("submission_id", submissionIds)
           .in("question_id", subjectiveQuestionIds)
@@ -162,8 +163,17 @@ export default async function TeacherGradePage({
               : null,
           rubricScores,
           teacherFeedback: ans.teacher_feedback ?? "",
+          annotations: parseAnnotationsMap(ans.annotation_json),
         };
       });
+
+      const tabSwitchLogs = Array.isArray(sub.tab_switch_logs)
+        ? (sub.tab_switch_logs as Array<{ timestamp?: string; reason?: string }>)
+            .filter(
+              (entry): entry is { timestamp: string; reason?: string } =>
+                typeof entry?.timestamp === "string"
+            )
+        : [];
 
       return {
         submissionId: sub.id,
@@ -175,6 +185,8 @@ export default async function TeacherGradePage({
         submittedAt: sub.submitted_at,
         totalScore: Number(sub.total_score ?? 0),
         maxPossibleScore: Number(sub.max_possible_score ?? 0),
+        tabSwitchCount: Number(sub.tab_switch_count ?? 0),
+        tabSwitchLogs,
         answers: subAnswers,
       };
     })
@@ -206,6 +218,7 @@ export default async function TeacherGradePage({
 
       <GradingStudio
         assessmentId={assessment.id}
+        trackTabSwitches={Boolean(assessment.track_tab_switches)}
         questions={gradingQuestions}
         submissions={gradingSubmissions}
         initialSubmissionId={initialSubmissionId}

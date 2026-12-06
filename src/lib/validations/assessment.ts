@@ -78,6 +78,7 @@ export const assessmentInputSchema = z
     resultsReleased: z.boolean().default(false),
     shuffleQuestions: z.boolean().default(false),
     shuffleChoices: z.boolean().default(false),
+    trackTabSwitches: z.boolean().default(false),
     items: z.array(assessmentItemSchema).min(1, "กรุณาเลือกโจทย์เข้าชุดอย่างน้อย 1 ข้อ"),
   })
   .superRefine((data, ctx) => {

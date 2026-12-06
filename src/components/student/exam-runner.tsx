@@ -3,22 +3,31 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   Camera,
   CheckCircle2,
   Clock,
+  Cloud,
+  CloudOff,
   Flag,
   ImagePlus,
   Loader2,
   Send,
   Trash2,
+  X,
 } from "lucide-react";
-import { submitAssessmentAction } from "@/app/actions/assessment";
+import {
+  recordTabSwitchAction,
+  saveDraftAnswersAction,
+  submitAssessmentAction,
+} from "@/app/actions/assessment";
 import { MathContent } from "@/components/math/math-content";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { seededShuffle } from "@/lib/exam/seeded-shuffle";
 import { compressImageFile } from "@/lib/image/compress";
 import { cn } from "@/lib/utils";
 
@@ -28,6 +37,8 @@ const CHOICE_LABELS: Record<string, string> = {
   c: "ค",
   d: "ง",
 };
+
+const DISPLAY_CHOICE_LABELS = ["ก", "ข", "ค", "ง"] as const;
 
 export interface ExamQuestionItem {
   questionId: string;
@@ -53,9 +64,22 @@ interface ExamRunnerProps {
   closeAt: string | null;
   questions: ExamQuestionItem[];
   initialUploadedImages?: Record<string, UploadedImageState>;
+  initialDraftAnswers?: DraftMap;
+  shuffleQuestions?: boolean;
+  shuffleChoices?: boolean;
+  trackTabSwitches?: boolean;
+  initialTabSwitchCount?: number;
 }
 
 type DraftMap = Record<string, { choiceId?: string; textLatex?: string }>;
+
+function formatThaiClock(date: Date): string {
+  return new Intl.DateTimeFormat("th-TH", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(date);
+}
 
 function formatSeconds(totalSec: number): string {
   const clamped = Math.max(0, Math.floor(totalSec));
@@ -82,9 +106,36 @@ export function ExamRunner({
   closeAt,
   questions,
   initialUploadedImages = {},
+  initialDraftAnswers,
+  shuffleQuestions = false,
+  shuffleChoices = false,
+  trackTabSwitches = false,
+  initialTabSwitchCount = 0,
 }: ExamRunnerProps) {
   const router = useRouter();
   const draftKey = `exam_draft:${assessmentId}:${studentId}`;
+
+  // Deterministic seeded shuffle: stable across page refreshes for each student
+  const displayedQuestions = useMemo(() => {
+    const orderedQuestions = shuffleQuestions
+      ? seededShuffle(questions, `${assessmentId}:${studentId}:questions`)
+      : questions;
+
+    if (!shuffleChoices) {
+      return orderedQuestions;
+    }
+
+    return orderedQuestions.map((q) => {
+      if (q.type !== "mcq" || q.choices.length <= 1) return q;
+      return {
+        ...q,
+        choices: seededShuffle(
+          q.choices,
+          `${assessmentId}:${studentId}:choices:${q.questionId}`
+        ),
+      };
+    });
+  }, [questions, shuffleQuestions, shuffleChoices, assessmentId, studentId]);
 
   const [answers, setAnswers] = useState<DraftMap>({});
   const [flaggedIds, setFlaggedIds] = useState<Record<string, boolean>>({});
@@ -98,28 +149,52 @@ export function ExamRunner({
   const [error, setError] = useState<string | null>(null);
   const [timeUpNotice, setTimeUpNotice] = useState(false);
 
+  // Auto-save sync status
+  const [syncStatus, setSyncStatus] = useState<
+    "idle" | "saving" | "saved" | "offline"
+  >("idle");
+  const [lastSavedTime, setLastSavedTime] = useState<string | null>(null);
+
+  // Tab-switch anti-cheat state
+  const [tabSwitchCount, setTabSwitchCount] = useState<number>(
+    initialTabSwitchCount
+  );
+  const [tabSwitchNotice, setTabSwitchNotice] = useState<string | null>(null);
+  const isPickingFileRef = useRef(false);
+  const filePickerCooldownUntilRef = useRef(0);
+  const lastTabSwitchAtRef = useRef(0);
+  const isSubmittingRef = useRef(false);
+  isSubmittingRef.current = isSubmitting;
+
   const autoSubmitTriggeredRef = useRef(false);
+  const hasUserEditedRef = useRef(false);
   const answersRef = useRef<DraftMap>({});
   answersRef.current = answers;
 
-  // Load saved draft from localStorage on mount
+  // Load saved draft from localStorage on mount (fallback to server draft_answers)
   useEffect(() => {
     try {
       const raw = window.localStorage.getItem(draftKey);
       if (raw) {
         const parsed = JSON.parse(raw) as DraftMap;
-        if (parsed && typeof parsed === "object") {
+        if (parsed && typeof parsed === "object" && Object.keys(parsed).length > 0) {
           setAnswers(parsed);
+          return;
         }
       }
+      if (initialDraftAnswers && Object.keys(initialDraftAnswers).length > 0) {
+        setAnswers(initialDraftAnswers);
+      }
     } catch {
-      // Ignore malformed localStorage
+      if (initialDraftAnswers && Object.keys(initialDraftAnswers).length > 0) {
+        setAnswers(initialDraftAnswers);
+      }
     } finally {
       setHydrated(true);
     }
-  }, [draftKey]);
+  }, [draftKey, initialDraftAnswers]);
 
-  // Persist draft to localStorage whenever answers change
+  // Immediate localStorage save + debounced (2.5s) Supabase draft_answers sync
   useEffect(() => {
     if (!hydrated) return;
     try {
@@ -127,7 +202,97 @@ export function ExamRunner({
     } catch {
       // Ignore storage quota errors
     }
-  }, [answers, draftKey, hydrated]);
+
+    if (!hasUserEditedRef.current || isSubmittingRef.current) return;
+
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setSyncStatus("offline");
+      return;
+    }
+
+    setSyncStatus("saving");
+    const timer = window.setTimeout(async () => {
+      if (isSubmittingRef.current) return;
+      try {
+        const result = await saveDraftAnswersAction({
+          assessmentId,
+          submissionId,
+          draftAnswers: answersRef.current,
+        });
+        if (result.error) {
+          setSyncStatus("offline");
+        } else {
+          setSyncStatus("saved");
+          setLastSavedTime(formatThaiClock(new Date()));
+        }
+      } catch {
+        setSyncStatus("offline");
+      }
+    }, 2500);
+
+    return () => window.clearTimeout(timer);
+  }, [answers, draftKey, hydrated, assessmentId, submissionId]);
+
+  // Tab-switch tracking (only when enabled by teacher; pauses during file/camera picker)
+  useEffect(() => {
+    if (!trackTabSwitches) return;
+
+    const handleLeave = (reason: "visibility_hidden" | "window_blur") => {
+      if (isSubmittingRef.current) return;
+      const now = Date.now();
+      if (
+        isPickingFileRef.current ||
+        now < filePickerCooldownUntilRef.current
+      ) {
+        return;
+      }
+      // Deduplicate blur + visibilitychange firing together
+      if (now - lastTabSwitchAtRef.current < 1500) {
+        return;
+      }
+      lastTabSwitchAtRef.current = now;
+
+      void recordTabSwitchAction({
+        assessmentId,
+        submissionId,
+        reason,
+      }).then((res) => {
+        if (typeof res.count === "number" && res.count > 0) {
+          setTabSwitchCount(res.count);
+          setTabSwitchNotice(
+            `ระบบบันทึกว่าคุณสลับออกจากหน้าต่างทำข้อสอบ (ครั้งที่ ${res.count}) กรุณาอยู่บนหน้าสอบจนกว่าจะส่งคำตอบ`
+          );
+        }
+      });
+    };
+
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "hidden") {
+        handleLeave("visibility_hidden");
+      }
+    };
+
+    const onWindowBlur = () => {
+      handleLeave("window_blur");
+    };
+
+    const onWindowFocus = () => {
+      if (isPickingFileRef.current) {
+        isPickingFileRef.current = false;
+        filePickerCooldownUntilRef.current = Date.now() + 1500;
+      }
+    };
+
+    document.addEventListener("visibilitychange", onVisibilityChange);
+    window.addEventListener("blur", onWindowBlur);
+    window.addEventListener("focus", onWindowFocus);
+
+    return () => {
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      window.removeEventListener("blur", onWindowBlur);
+      window.removeEventListener("focus", onWindowFocus);
+    };
+  }, [trackTabSwitches, assessmentId, submissionId]);
 
   // Compute deadline timestamp (earliest of startedAt + timeLimitMin and closeAt)
   const deadlineMs = useMemo(() => {
@@ -208,6 +373,7 @@ export function ExamRunner({
   }, [deadlineMs, performSubmit]);
 
   function setChoice(questionId: string, choiceId: string) {
+    hasUserEditedRef.current = true;
     setAnswers((prev) => ({
       ...prev,
       [questionId]: { choiceId },
@@ -215,13 +381,21 @@ export function ExamRunner({
   }
 
   function setShortText(questionId: string, textLatex: string) {
+    hasUserEditedRef.current = true;
     setAnswers((prev) => ({
       ...prev,
       [questionId]: { textLatex },
     }));
   }
 
+  function markFilePickerOpened() {
+    isPickingFileRef.current = true;
+    filePickerCooldownUntilRef.current = Date.now() + 60_000;
+  }
+
   async function handleImageUpload(questionId: string, fileList: FileList | null) {
+    isPickingFileRef.current = false;
+    filePickerCooldownUntilRef.current = Date.now() + 1500;
     const file = fileList?.[0];
     if (!file) return;
 
@@ -371,9 +545,35 @@ export function ExamRunner({
             <h1 className="text-lg font-bold tracking-tight sm:text-xl">
               {title}
             </h1>
-            <p className="text-xs tabular-nums text-muted-foreground">
-              ตอบแล้ว {answeredCount} / {questions.length} ข้อ ({progressPercent}%) • บันทึกร่างในเครื่องอัตโนมัติ
-            </p>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs tabular-nums text-muted-foreground">
+              <span>
+                ตอบแล้ว {answeredCount} / {displayedQuestions.length} ข้อ ({progressPercent}%)
+              </span>
+              {syncStatus === "saving" ? (
+                <span className="inline-flex items-center gap-1 text-primary">
+                  <Loader2 className="h-3 w-3 animate-spin" />
+                  กำลังบันทึกอัตโนมัติ...
+                </span>
+              ) : syncStatus === "saved" && lastSavedTime ? (
+                <span className="inline-flex items-center gap-1 text-emerald-700">
+                  <Cloud className="h-3 w-3" />
+                  บันทึกอัตโนมัติแล้ว {lastSavedTime} น.
+                </span>
+              ) : syncStatus === "offline" ? (
+                <span className="inline-flex items-center gap-1 text-amber-700">
+                  <CloudOff className="h-3 w-3" />
+                  ออฟไลน์ — บันทึกในเครื่องแล้ว
+                </span>
+              ) : (
+                <span>บันทึกร่างในเครื่องอัตโนมัติ</span>
+              )}
+              {trackTabSwitches && tabSwitchCount > 0 ? (
+                <span className="inline-flex items-center gap-1 font-medium text-amber-700">
+                  <AlertTriangle className="h-3 w-3" />
+                  สลับหน้าจอ {tabSwitchCount} ครั้ง
+                </span>
+              ) : null}
+            </div>
           </div>
 
           <div className="flex items-center gap-3">
@@ -419,7 +619,7 @@ export function ExamRunner({
         </div>
 
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          {questions.map((q, idx) => {
+          {displayedQuestions.map((q, idx) => {
             const isAnswered = isQuestionAnswered(q);
             const isFlagged = Boolean(flaggedIds[q.questionId]);
             return (
@@ -458,6 +658,23 @@ export function ExamRunner({
         </Alert>
       ) : null}
 
+      {tabSwitchNotice ? (
+        <Alert className="flex items-start justify-between gap-3 border-amber-300 bg-amber-50 text-amber-900">
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+            <p className="text-sm">{tabSwitchNotice}</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setTabSwitchNotice(null)}
+            aria-label="ปิดการแจ้งเตือน"
+            className="cursor-pointer rounded p-0.5 text-amber-700 hover:bg-amber-100"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </Alert>
+      ) : null}
+
       {error ? (
         <Alert variant="destructive">
           <p>{error}</p>
@@ -465,7 +682,7 @@ export function ExamRunner({
       ) : null}
 
       <div className="space-y-5">
-        {questions.map((q, idx) => {
+        {displayedQuestions.map((q, idx) => {
           const currentAnswer = answers[q.questionId];
           return (
             <Card key={q.questionId} id={`question-${idx + 1}`}>
@@ -501,8 +718,12 @@ export function ExamRunner({
 
                 {q.type === "mcq" ? (
                   <div className="space-y-2.5">
-                    {q.choices.map((choice) => {
+                    {q.choices.map((choice, choiceIdx) => {
                       const selected = currentAnswer?.choiceId === choice.id;
+                      const displayLabel =
+                        DISPLAY_CHOICE_LABELS[choiceIdx] ??
+                        CHOICE_LABELS[choice.id] ??
+                        choice.id;
                       return (
                         <label
                           key={choice.id}
@@ -524,7 +745,7 @@ export function ExamRunner({
                           />
                           <div className="flex flex-1 items-baseline gap-2">
                             <span className="font-semibold">
-                              {CHOICE_LABELS[choice.id] ?? choice.id}.
+                              {displayLabel}.
                             </span>
                             <div className="flex-1">
                               <MathContent content={choice.latex} />
@@ -575,7 +796,10 @@ export function ExamRunner({
                         </div>
 
                         {(uploadedImages[q.questionId]?.imageKeys.length ?? 0) < 3 ? (
-                          <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border bg-background px-3 py-2 text-xs font-medium shadow-xs hover:bg-muted">
+                          <label
+                            onClick={markFilePickerOpened}
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border bg-background px-3 py-2 text-xs font-medium shadow-xs hover:bg-muted"
+                          >
                             {uploadingQuestionId === q.questionId ? (
                               <>
                                 <Loader2 className="h-4 w-4 animate-spin" />

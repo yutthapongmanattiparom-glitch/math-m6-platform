@@ -202,3 +202,83 @@ export async function deleteQuestionAction(questionId: string): Promise<Question
   revalidatePath("/teacher/questions");
   return { success: "ลบโจทย์เรียบร้อยแล้ว" };
 }
+
+export async function bulkImportQuestionsAction(
+  items: QuestionInput[]
+): Promise<{ error?: string; importedCount?: number }> {
+  const auth = await getTeacherAuth();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  if (!Array.isArray(items) || items.length === 0) {
+    return { error: "ไม่มีรายการโจทย์ที่พร้อมนำเข้า" };
+  }
+
+  if (items.length > 200) {
+    return { error: "นำเข้าได้สูงสุด 200 ข้อต่อครั้ง" };
+  }
+
+  const validated: QuestionInput[] = [];
+  for (let i = 0; i < items.length; i += 1) {
+    const parsed = questionInputSchema.safeParse(items[i]);
+    if (!parsed.success) {
+      return {
+        error: `ข้อที่ ${i + 1}: ${parsed.error.issues[0]?.message ?? "ข้อมูลไม่ถูกต้อง"}`,
+      };
+    }
+    validated.push(parsed.data);
+  }
+
+  let importedCount = 0;
+
+  for (const data of validated) {
+    const { choicesJson, rubricJson, answerKeyJson } = buildQuestionPayloads(data);
+
+    const { data: created, error: insertError } = await auth.supabase
+      .from("questions")
+      .insert({
+        school_id: auth.profile.school_id,
+        topic_id: data.topicId,
+        author_id: auth.profile.id,
+        type: data.type,
+        prompt_latex: data.promptLatex,
+        choices_json: choicesJson,
+        rubric_json: rubricJson,
+        difficulty_level: data.difficultyLevel,
+      })
+      .select("id")
+      .single();
+
+    if (insertError || !created) {
+      console.error("[bulkImportQuestionsAction] Question insert failed:", insertError);
+      return {
+        error: `นำเข้าสำเร็จ ${importedCount} ข้อ แต่เกิดข้อผิดพลาดในข้อที่ ${importedCount + 1}`,
+        importedCount,
+      };
+    }
+
+    const { error: keyError } = await auth.supabase
+      .from("question_answer_keys")
+      .insert({
+        question_id: created.id,
+        answer_key_json: answerKeyJson,
+        solution_latex: data.solutionLatex || null,
+        grading_notes: data.gradingNotes || null,
+      });
+
+    if (keyError) {
+      console.error("[bulkImportQuestionsAction] Answer key insert failed:", keyError);
+      await auth.supabase.from("questions").delete().eq("id", created.id);
+      return {
+        error: `นำเข้าสำเร็จ ${importedCount} ข้อ แต่ไม่สามารถบันทึกเฉลยในข้อที่ ${importedCount + 1} ได้`,
+        importedCount,
+      };
+    }
+
+    importedCount += 1;
+  }
+
+  revalidatePath("/teacher/questions");
+  return { importedCount };
+}

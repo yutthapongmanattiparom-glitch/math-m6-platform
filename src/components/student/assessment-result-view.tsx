@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { ArrowLeft, CheckCircle2, Clock, XCircle } from "lucide-react";
+import { ReadOnlyAnnotatedImage } from "@/components/assessments/annotated-image";
 import { MathContent } from "@/components/math/math-content";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { AnswerAnnotationsMap } from "@/lib/annotations/types";
 
 const CHOICE_LABELS: Record<string, string> = {
   a: "ก",
@@ -23,6 +25,7 @@ export interface ResultQuestionDetail {
   studentChoiceId?: string;
   studentText?: string;
   imageKeys?: string[];
+  annotations?: AnswerAnnotationsMap;
   earnedScore: number;
   isPendingGrading?: boolean;
   teacherFeedback?: string | null;
@@ -191,14 +194,13 @@ export function AssessmentResultView({
                         ) : null}
 
                         {item.answerId && item.imageKeys && item.imageKeys.length > 0 ? (
-                          <div className="grid gap-2 sm:grid-cols-3">
+                          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                             {item.imageKeys.map((fileId, imgIdx) => (
-                              // eslint-disable-next-line @next/next/no-img-element
-                              <img
+                              <ReadOnlyAnnotatedImage
                                 key={fileId}
-                                src={`/api/uploads/answer-image/${item.answerId}?fileId=${encodeURIComponent(fileId)}`}
+                                imageUrl={`/api/uploads/answer-image/${item.answerId}?fileId=${encodeURIComponent(fileId)}`}
                                 alt={`รูปวิธีทำแผ่นที่ ${imgIdx + 1}`}
-                                className="h-36 w-full rounded border bg-white object-cover"
+                                strokes={item.annotations?.[fileId] ?? []}
                               />
                             ))}
                           </div>

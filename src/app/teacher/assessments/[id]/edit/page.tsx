@@ -100,8 +100,11 @@ export default async function EditAssessmentPage({
           closeAt: assessment.close_at,
           isPublished: assessment.is_published,
           resultsReleased: assessment.results_released,
-          shuffleQuestions: Boolean(config.shuffle_questions),
-          shuffleChoices: Boolean(config.shuffle_choices),
+          shuffleQuestions:
+            assessment.shuffle_questions ?? Boolean(config.shuffle_questions),
+          shuffleChoices:
+            assessment.shuffle_choices ?? Boolean(config.shuffle_choices),
+          trackTabSwitches: Boolean(assessment.track_tab_switches),
           items: (items ?? []).map((item) => ({
             questionId: item.question_id,
             maxScore: Number(item.max_score),

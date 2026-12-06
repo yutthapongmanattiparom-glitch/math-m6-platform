@@ -127,6 +127,9 @@ export type AssessmentRow = {
   close_at: string | null;
   is_published: boolean;
   results_released: boolean;
+  shuffle_questions: boolean;
+  shuffle_choices: boolean;
+  track_tab_switches: boolean;
   config_json: Json;
   created_at: string;
   updated_at: string;
@@ -148,6 +151,9 @@ export type SubmissionRow = {
   submitted_at: string | null;
   total_score: number | null;
   max_possible_score: number | null;
+  tab_switch_count: number;
+  tab_switch_logs: Json;
+  draft_answers: Json | null;
   created_at: string;
   updated_at: string;
 };
@@ -162,6 +168,7 @@ export type SubmissionAnswerRow = {
   final_score: number | null;
   rubric_scores_json: Json | null;
   teacher_feedback: string | null;
+  annotation_json: Json | null;
   graded_by: string | null;
   graded_at: string | null;
   created_at: string;
@@ -502,6 +509,9 @@ export type Database = {
           close_at?: string | null;
           is_published?: boolean;
           results_released?: boolean;
+          shuffle_questions?: boolean;
+          shuffle_choices?: boolean;
+          track_tab_switches?: boolean;
           config_json?: Json;
           created_at?: string;
           updated_at?: string;
@@ -518,6 +528,9 @@ export type Database = {
           close_at?: string | null;
           is_published?: boolean;
           results_released?: boolean;
+          shuffle_questions?: boolean;
+          shuffle_choices?: boolean;
+          track_tab_switches?: boolean;
           config_json?: Json;
           created_at?: string;
           updated_at?: string;
@@ -577,6 +590,9 @@ export type Database = {
           submitted_at?: string | null;
           total_score?: number | null;
           max_possible_score?: number | null;
+          tab_switch_count?: number;
+          tab_switch_logs?: Json;
+          draft_answers?: Json | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -589,6 +605,9 @@ export type Database = {
           submitted_at?: string | null;
           total_score?: number | null;
           max_possible_score?: number | null;
+          tab_switch_count?: number;
+          tab_switch_logs?: Json;
+          draft_answers?: Json | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -619,6 +638,7 @@ export type Database = {
           final_score?: number | null;
           rubric_scores_json?: Json | null;
           teacher_feedback?: string | null;
+          annotation_json?: Json | null;
           graded_by?: string | null;
           graded_at?: string | null;
           created_at?: string;
@@ -634,6 +654,7 @@ export type Database = {
           final_score?: number | null;
           rubric_scores_json?: Json | null;
           teacher_feedback?: string | null;
+          annotation_json?: Json | null;
           graded_by?: string | null;
           graded_at?: string | null;
           created_at?: string;

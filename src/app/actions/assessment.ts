@@ -101,9 +101,13 @@ export async function createAssessmentAction(
       close_at: parsed.data.closeAt,
       is_published: parsed.data.isPublished,
       results_released: parsed.data.resultsReleased,
+      shuffle_questions: parsed.data.shuffleQuestions,
+      shuffle_choices: parsed.data.shuffleChoices,
+      track_tab_switches: parsed.data.trackTabSwitches,
       config_json: {
         shuffle_questions: parsed.data.shuffleQuestions,
         shuffle_choices: parsed.data.shuffleChoices,
+        track_tab_switches: parsed.data.trackTabSwitches,
       },
     })
     .select("id")
@@ -173,9 +177,13 @@ export async function updateAssessmentAction(
       close_at: parsed.data.closeAt,
       is_published: parsed.data.isPublished,
       results_released: parsed.data.resultsReleased,
+      shuffle_questions: parsed.data.shuffleQuestions,
+      shuffle_choices: parsed.data.shuffleChoices,
+      track_tab_switches: parsed.data.trackTabSwitches,
       config_json: {
         shuffle_questions: parsed.data.shuffleQuestions,
         shuffle_choices: parsed.data.shuffleChoices,
+        track_tab_switches: parsed.data.trackTabSwitches,
       },
     })
     .eq("id", assessmentId)
@@ -615,6 +623,7 @@ export async function submitAssessmentAction(
       total_score: totalScore,
       max_possible_score: maxPossibleScore,
       status: hasSubjective ? "submitted" : "verified",
+      draft_answers: null,
     })
     .eq("id", submission.id);
 
@@ -727,4 +736,139 @@ export async function deleteAssessmentAction(
   revalidatePath("/teacher/assessments");
   revalidatePath("/student/assessments");
   return { success: `ลบชุดแบบทดสอบ "${assessment.title}" เรียบร้อยแล้ว` };
+}
+
+const saveDraftSchema = z.object({
+  assessmentId: z.string().uuid(),
+  submissionId: z.string().uuid(),
+  draftAnswers: z.record(
+    z.string(),
+    z.object({
+      choiceId: z.string().optional(),
+      textLatex: z.string().optional(),
+    })
+  ),
+});
+
+export async function saveDraftAnswersAction(input: {
+  assessmentId: string;
+  submissionId: string;
+  draftAnswers: Record<string, { choiceId?: string; textLatex?: string }>;
+}): Promise<{ error?: string; savedAt?: string }> {
+  const parsed = saveDraftSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: "ข้อมูลร่างคำตอบไม่ถูกต้อง" };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "เซสชันหมดอายุ" };
+  }
+
+  const { error } = await supabase
+    .from("submissions")
+    .update({
+      draft_answers: parsed.data.draftAnswers as Json,
+    })
+    .eq("id", parsed.data.submissionId)
+    .eq("assessment_id", parsed.data.assessmentId)
+    .eq("student_id", user.id)
+    .eq("status", "in_progress");
+
+  if (error) {
+    console.error("[saveDraftAnswersAction] Failed:", error);
+    return { error: "ไม่สามารถซิงก์ร่างคำตอบขึ้นระบบได้" };
+  }
+
+  return { savedAt: new Date().toISOString() };
+}
+
+const tabSwitchSchema = z.object({
+  assessmentId: z.string().uuid(),
+  submissionId: z.string().uuid(),
+  reason: z.enum(["visibility_hidden", "window_blur"]),
+});
+
+export async function recordTabSwitchAction(input: {
+  assessmentId: string;
+  submissionId: string;
+  reason: "visibility_hidden" | "window_blur";
+}): Promise<{ error?: string; count?: number }> {
+  const parsed = tabSwitchSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: "ข้อมูลบันทึกการสลับหน้าจอไม่ถูกต้อง" };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "เซสชันหมดอายุ" };
+  }
+
+  const { data: submission } = await supabase
+    .from("submissions")
+    .select("id, assessment_id, student_id, status")
+    .eq("id", parsed.data.submissionId)
+    .eq("assessment_id", parsed.data.assessmentId)
+    .eq("student_id", user.id)
+    .eq("status", "in_progress")
+    .maybeSingle();
+
+  if (!submission) {
+    return { error: "ไม่พบรายการสอบที่กำลังทำอยู่" };
+  }
+
+  const { data: assessment } = await supabase
+    .from("assessments")
+    .select("id, track_tab_switches")
+    .eq("id", parsed.data.assessmentId)
+    .maybeSingle();
+
+  if (!assessment || !assessment.track_tab_switches) {
+    return { count: 0 };
+  }
+
+  // Use admin client after ownership verification so count/logs are append-only
+  const admin = createAdminClient();
+  const { data: currentSub } = await admin
+    .from("submissions")
+    .select("tab_switch_count, tab_switch_logs")
+    .eq("id", submission.id)
+    .single();
+
+  const existingLogs = Array.isArray(currentSub?.tab_switch_logs)
+    ? (currentSub.tab_switch_logs as Array<{ timestamp: string; reason: string }>)
+    : [];
+
+  const nextLogs = [
+    ...existingLogs.slice(-199),
+    {
+      timestamp: new Date().toISOString(),
+      reason: parsed.data.reason,
+    },
+  ];
+  const nextCount = Number(currentSub?.tab_switch_count ?? 0) + 1;
+
+  const { error: updateError } = await admin
+    .from("submissions")
+    .update({
+      tab_switch_count: nextCount,
+      tab_switch_logs: nextLogs as Json,
+    })
+    .eq("id", submission.id)
+    .eq("status", "in_progress");
+
+  if (updateError) {
+    console.error("[recordTabSwitchAction] Failed:", updateError);
+    return { error: "ไม่สามารถบันทึกประวัติการสลับหน้าจอได้" };
+  }
+
+  return { count: nextCount };
 }

@@ -167,7 +167,10 @@ CREATE TABLE public.assessments (
   close_at TIMESTAMPTZ,
   is_published BOOLEAN NOT NULL DEFAULT false,
   results_released BOOLEAN NOT NULL DEFAULT false, -- เปิดให้นักเรียนดูเฉลย/คะแนนได้เมื่อครูอนุมัติ
-  config_json JSONB NOT NULL DEFAULT '{"shuffle_questions": true, "shuffle_choices": true}'::jsonb,
+  shuffle_questions BOOLEAN NOT NULL DEFAULT false,
+  shuffle_choices BOOLEAN NOT NULL DEFAULT false,
+  track_tab_switches BOOLEAN NOT NULL DEFAULT false,
+  config_json JSONB NOT NULL DEFAULT '{"shuffle_questions": false, "shuffle_choices": false}'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -192,6 +195,9 @@ CREATE TABLE public.submissions (
   submitted_at TIMESTAMPTZ,
   total_score NUMERIC(7,2),
   max_possible_score NUMERIC(7,2),
+  tab_switch_count INT NOT NULL DEFAULT 0,
+  tab_switch_logs JSONB NOT NULL DEFAULT '[]'::jsonb,
+  draft_answers JSONB,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   UNIQUE (assessment_id, student_id)
@@ -207,6 +213,7 @@ CREATE TABLE public.submission_answers (
   final_score NUMERIC(6,2),            -- คะแนนสุทธิหลังครูยืนยัน
   rubric_scores_json JSONB,            -- คะแนนแยกตามแต่ละ step ของ Rubric
   teacher_feedback TEXT,
+  annotation_json JSONB,               -- พิกัดรอยปากกาตรวจของครู (normalized 0.0-1.0)
   graded_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
   graded_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -358,6 +365,7 @@ BEGIN
     IF TG_OP = 'INSERT' THEN
       IF NEW.auto_score IS NOT NULL OR NEW.final_score IS NOT NULL
          OR NEW.rubric_scores_json IS NOT NULL OR NEW.teacher_feedback IS NOT NULL
+         OR NEW.annotation_json IS NOT NULL
          OR NEW.graded_by IS NOT NULL OR NEW.graded_at IS NOT NULL THEN
         RAISE EXCEPTION 'Students cannot set grading fields';
       END IF;
@@ -366,6 +374,7 @@ BEGIN
          OR NEW.final_score IS DISTINCT FROM OLD.final_score
          OR NEW.rubric_scores_json IS DISTINCT FROM OLD.rubric_scores_json
          OR NEW.teacher_feedback IS DISTINCT FROM OLD.teacher_feedback
+         OR NEW.annotation_json IS DISTINCT FROM OLD.annotation_json
          OR NEW.graded_by IS DISTINCT FROM OLD.graded_by
          OR NEW.graded_at IS DISTINCT FROM OLD.graded_at THEN
         RAISE EXCEPTION 'Students cannot modify grading fields';

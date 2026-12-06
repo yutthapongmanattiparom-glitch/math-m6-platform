@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { answerAnnotationsMapSchema } from "@/lib/annotations/types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/types/database";
@@ -13,6 +14,7 @@ const gradeAnswerSchema = z.object({
   finalScore: z.coerce.number().min(0, "คะแนนต้องไม่ติดลบ"),
   rubricScores: z.record(z.string(), z.number().min(0)).optional(),
   teacherFeedback: z.string().trim().max(2000).optional().default(""),
+  annotationJson: answerAnnotationsMapSchema.optional(),
 });
 
 export type GradeAnswerInput = z.infer<typeof gradeAnswerSchema>;
@@ -110,15 +112,28 @@ export async function gradeSubmissionAnswerAction(
   }
 
   const nowIso = new Date().toISOString();
+  const updatePayload: {
+    final_score: number;
+    rubric_scores_json: Json;
+    teacher_feedback: string | null;
+    graded_by: string;
+    graded_at: string;
+    annotation_json?: Json;
+  } = {
+    final_score: parsed.data.finalScore,
+    rubric_scores_json: (parsed.data.rubricScores ?? null) as Json,
+    teacher_feedback: parsed.data.teacherFeedback || null,
+    graded_by: profile.id,
+    graded_at: nowIso,
+  };
+
+  if (parsed.data.annotationJson !== undefined) {
+    updatePayload.annotation_json = parsed.data.annotationJson as Json;
+  }
+
   const { error: updateAnswerError } = await supabase
     .from("submission_answers")
-    .update({
-      final_score: parsed.data.finalScore,
-      rubric_scores_json: (parsed.data.rubricScores ?? null) as Json,
-      teacher_feedback: parsed.data.teacherFeedback || null,
-      graded_by: profile.id,
-      graded_at: nowIso,
-    })
+    .update(updatePayload)
     .eq("id", targetAnswer.id);
 
   if (updateAnswerError) {
@@ -225,4 +240,70 @@ export async function gradeSubmissionAnswerAction(
     totalScore,
     submissionStatus: nextStatus,
   };
+}
+
+const saveAnnotationSchema = z.object({
+  assessmentId: z.string().uuid(),
+  submissionId: z.string().uuid(),
+  answerId: z.string().uuid(),
+  annotationJson: answerAnnotationsMapSchema,
+});
+
+export async function saveAnswerAnnotationAction(
+  input: z.infer<typeof saveAnnotationSchema>
+): Promise<{ error?: string; success?: string }> {
+  const parsed = saveAnnotationSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: "ข้อมูลรอยตรวจไม่ถูกต้อง" };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่" };
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("id, school_id, role")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (!profile || (profile.role !== "teacher" && profile.role !== "admin")) {
+    return { error: "เฉพาะครูหรือผู้ดูแลระบบเท่านั้นที่สามารถบันทึกรอยตรวจได้" };
+  }
+
+  const { data: assessment } = await supabase
+    .from("assessments")
+    .select("id, classrooms!inner(id, school_id)")
+    .eq("id", parsed.data.assessmentId)
+    .maybeSingle();
+
+  const classroom = assessment?.classrooms as unknown as
+    | { id: string; school_id: string }
+    | undefined;
+
+  if (!assessment || !classroom || classroom.school_id !== profile.school_id) {
+    return { error: "ไม่มีสิทธิ์บันทึกรอยตรวจในห้องเรียนนี้" };
+  }
+
+  const { error } = await supabase
+    .from("submission_answers")
+    .update({
+      annotation_json: parsed.data.annotationJson as Json,
+    })
+    .eq("id", parsed.data.answerId)
+    .eq("submission_id", parsed.data.submissionId);
+
+  if (error) {
+    console.error("[saveAnswerAnnotationAction] Failed:", error);
+    return { error: "ไม่สามารถบันทึกรอยตรวจลงฐานข้อมูลได้" };
+  }
+
+  revalidatePath(`/teacher/assessments/${assessment.id}/grade`);
+  revalidatePath(`/student/assessments/${assessment.id}`);
+  return { success: "บันทึกรอยตรวจเรียบร้อยแล้ว" };
 }

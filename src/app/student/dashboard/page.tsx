@@ -1,4 +1,8 @@
 import { BookOpen, Calendar, CheckCircle2 } from "lucide-react";
+import {
+  StudentMasteryCard,
+  type StudentTopicMasteryItem,
+} from "@/components/analytics/student-mastery-card";
 import { JoinClassroomForm } from "@/components/student/join-classroom-form";
 import { Badge } from "@/components/ui/badge";
 import {
@@ -60,6 +64,122 @@ export default async function StudentDashboardPage() {
     }
   }
 
+  // Personal Topic Mastery (strictly from completed & released assessments)
+  const { data: releasedSubs } = await supabase
+    .from("submissions")
+    .select("id, assessment_id, assessments!inner(id, results_released)")
+    .eq("student_id", user?.id ?? "")
+    .in("status", ["submitted", "ai_graded", "verified"])
+    .eq("assessments.results_released", true);
+
+  const masteryItems: StudentTopicMasteryItem[] = [];
+  const releasedSubList = releasedSubs ?? [];
+
+  if (releasedSubList.length > 0) {
+    const subIds = releasedSubList.map((s) => s.id);
+    const assessmentIds = Array.from(
+      new Set(releasedSubList.map((s) => s.assessment_id))
+    );
+    const subAssessmentMap = new Map(
+      releasedSubList.map((s) => [s.id, s.assessment_id])
+    );
+
+    const [{ data: answers }, { data: aqRows }] = await Promise.all([
+      supabase
+        .from("submission_answers")
+        .select("submission_id, question_id, auto_score, final_score")
+        .in("submission_id", subIds),
+      supabase
+        .from("assessment_questions")
+        .select(
+          "assessment_id, question_id, max_score, questions(topic_id, topics(id, title, chapter_order, track))"
+        )
+        .in("assessment_id", assessmentIds),
+    ]);
+
+    const aqLookup = new Map<
+      string,
+      {
+        maxScore: number;
+        topic: {
+          id: string;
+          title: string;
+          chapter_order: number;
+          track: "core" | "additional";
+        };
+      }
+    >();
+
+    for (const row of aqRows ?? []) {
+      const q = row.questions as {
+        topic_id?: string;
+        topics?: {
+          id: string;
+          title: string;
+          chapter_order: number;
+          track: "core" | "additional";
+        } | null;
+      } | null;
+      if (!q?.topics) continue;
+      aqLookup.set(`${row.assessment_id}:${row.question_id}`, {
+        maxScore: Number(row.max_score),
+        topic: q.topics,
+      });
+    }
+
+    const topicAgg = new Map<
+      string,
+      {
+        topic: {
+          id: string;
+          title: string;
+          chapter_order: number;
+          track: "core" | "additional";
+        };
+        earned: number;
+        max: number;
+        count: number;
+      }
+    >();
+
+    for (const ans of answers ?? []) {
+      const earnedRaw = ans.final_score ?? ans.auto_score;
+      if (earnedRaw === null || earnedRaw === undefined) continue;
+      const assessmentId = subAssessmentMap.get(ans.submission_id);
+      if (!assessmentId) continue;
+      const meta = aqLookup.get(`${assessmentId}:${ans.question_id}`);
+      if (!meta || meta.maxScore <= 0) continue;
+
+      const prev = topicAgg.get(meta.topic.id) ?? {
+        topic: meta.topic,
+        earned: 0,
+        max: 0,
+        count: 0,
+      };
+      prev.earned += Number(earnedRaw);
+      prev.max += meta.maxScore;
+      prev.count += 1;
+      topicAgg.set(meta.topic.id, prev);
+    }
+
+    for (const entry of topicAgg.values()) {
+      if (entry.max <= 0 || entry.count <= 0) continue;
+      masteryItems.push({
+        topicId: entry.topic.id,
+        topicTitle: entry.topic.title,
+        chapterOrder: entry.topic.chapter_order,
+        track: entry.topic.track,
+        masteryPct: Math.round((entry.earned / entry.max) * 100),
+        questionCount: entry.count,
+      });
+    }
+
+    masteryItems.sort((a, b) => {
+      if (a.masteryPct !== b.masteryPct) return a.masteryPct - b.masteryPct;
+      return a.chapterOrder - b.chapterOrder;
+    });
+  }
+
   return (
     <div className="space-y-8">
       <div>
@@ -70,6 +190,8 @@ export default async function StudentDashboardPage() {
           เข้าร่วมห้องเรียนและติดตามรายวิชาคณิตศาสตร์ ม.6 ของคุณ
         </p>
       </div>
+
+      <StudentMasteryCard items={masteryItems} />
 
       <JoinClassroomForm />
 

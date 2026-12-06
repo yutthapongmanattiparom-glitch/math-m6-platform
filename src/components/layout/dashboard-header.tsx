@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  BarChart3,
   BookOpen,
   ClipboardList,
   FileQuestion,
@@ -81,6 +82,13 @@ export function DashboardHeader({
               icon: ClipboardList,
               active: pathname.startsWith("/teacher/assessments"),
               badgeCount: pendingGradingCount,
+            },
+            {
+              href: "/teacher/analytics",
+              label: "วิเคราะห์ผล",
+              icon: BarChart3,
+              active: pathname.startsWith("/teacher/analytics"),
+              badgeCount: 0,
             },
             {
               href: "/teacher/users",

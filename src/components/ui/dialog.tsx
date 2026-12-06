@@ -8,9 +8,15 @@ interface DialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   children: React.ReactNode;
+  maxWidthClassName?: string;
 }
 
-export function Dialog({ open, onOpenChange, children }: DialogProps) {
+export function Dialog({
+  open,
+  onOpenChange,
+  children,
+  maxWidthClassName = "max-w-md",
+}: DialogProps) {
   React.useEffect(() => {
     if (!open) return;
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -32,7 +38,10 @@ export function Dialog({ open, onOpenChange, children }: DialogProps) {
       onClick={() => onOpenChange(false)}
     >
       <div
-        className="relative w-full max-w-md rounded-xl border bg-background p-6 shadow-lg"
+        className={cn(
+          "relative max-h-[90vh] w-full overflow-y-auto rounded-xl border bg-background p-6 shadow-lg",
+          maxWidthClassName
+        )}
         onClick={(event) => event.stopPropagation()}
       >
         <button

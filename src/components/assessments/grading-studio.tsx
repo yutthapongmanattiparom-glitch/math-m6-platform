@@ -7,12 +7,17 @@ import {
   ChevronRight,
   Clock,
   Loader2,
-  RotateCw,
   Save,
-  ZoomIn,
-  ZoomOut,
 } from "lucide-react";
-import { gradeSubmissionAnswerAction } from "@/app/actions/grading";
+import {
+  gradeSubmissionAnswerAction,
+  saveAnswerAnnotationAction,
+} from "@/app/actions/grading";
+import { AnnotatedImageEditor } from "@/components/assessments/annotated-image";
+import {
+  TabSwitchBadge,
+  type TabSwitchLogEntry,
+} from "@/components/assessments/tab-switch-badge";
 import { MathContent } from "@/components/math/math-content";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +25,10 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type {
+  AnnotationStroke,
+  AnswerAnnotationsMap,
+} from "@/lib/annotations/types";
 import { cn } from "@/lib/utils";
 
 export interface GradingRubricItem {
@@ -45,6 +54,7 @@ export interface GradingAnswerItem {
   finalScore: number | null;
   rubricScores: Record<string, number>;
   teacherFeedback: string;
+  annotations?: AnswerAnnotationsMap;
 }
 
 export interface GradingSubmissionItem {
@@ -57,11 +67,14 @@ export interface GradingSubmissionItem {
   submittedAt: string | null;
   totalScore: number;
   maxPossibleScore: number;
+  tabSwitchCount?: number;
+  tabSwitchLogs?: TabSwitchLogEntry[];
   answers: GradingAnswerItem[];
 }
 
 interface GradingStudioProps {
   assessmentId: string;
+  trackTabSwitches?: boolean;
   questions: GradingQuestionInfo[];
   submissions: GradingSubmissionItem[];
   initialSubmissionId?: string;
@@ -69,6 +82,7 @@ interface GradingStudioProps {
 
 export function GradingStudio({
   assessmentId,
+  trackTabSwitches = false,
   questions,
   submissions: initialSubmissions,
   initialSubmissionId,
@@ -131,6 +145,10 @@ export function GradingStudio({
   const [feedbackInput, setFeedbackInput] = useState<string>(
     activeAnswer?.teacherFeedback ?? ""
   );
+  const [annotationsMap, setAnnotationsMap] = useState<AnswerAnnotationsMap>(
+    activeAnswer?.annotations ?? {}
+  );
+  const [isSavingAnnotation, setIsSavingAnnotation] = useState(false);
   const [activeImageIdx, setActiveImageIdx] = useState(0);
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
@@ -153,6 +171,7 @@ export function GradingStudio({
     );
     setRubricScores(ans?.rubricScores ?? {});
     setFeedbackInput(ans?.teacherFeedback ?? "");
+    setAnnotationsMap(ans?.annotations ?? {});
     setActiveImageIdx(0);
     setZoom(1);
     setRotation(0);
@@ -175,6 +194,49 @@ export function GradingStudio({
     setRubricScores(next);
     const summed = Object.values(next).reduce((a, b) => a + b, 0);
     setScoreInput(String(summed));
+  }
+
+  function handleUpdateStrokesForFile(fileId: string, nextStrokes: AnnotationStroke[]) {
+    setAnnotationsMap((prev) => ({
+      ...prev,
+      [fileId]: nextStrokes,
+    }));
+  }
+
+  async function handleSaveAnnotationOnly() {
+    if (!activeSubmission || !activeAnswer) return;
+    setError(null);
+    setSuccessMsg(null);
+    setIsSavingAnnotation(true);
+
+    const result = await saveAnswerAnnotationAction({
+      assessmentId,
+      submissionId: activeSubmission.submissionId,
+      answerId: activeAnswer.answerId,
+      annotationJson: annotationsMap,
+    });
+
+    setIsSavingAnnotation(false);
+    if (result.error) {
+      setError(result.error);
+      return;
+    }
+
+    setSubmissions((prev) =>
+      prev.map((sub) =>
+        sub.submissionId !== activeSubmission.submissionId
+          ? sub
+          : {
+              ...sub,
+              answers: sub.answers.map((ans) =>
+                ans.answerId === activeAnswer.answerId
+                  ? { ...ans, annotations: annotationsMap }
+                  : ans
+              ),
+            }
+      )
+    );
+    setSuccessMsg(result.success ?? "บันทึกรอยตรวจเรียบร้อยแล้ว");
   }
 
   async function saveCurrent(goToNextStudent: boolean) {
@@ -203,6 +265,7 @@ export function GradingStudio({
       rubricScores:
         activeQuestion.rubricItems.length > 0 ? rubricScores : undefined,
       teacherFeedback: feedbackInput,
+      annotationJson: annotationsMap,
     });
 
     setIsSaving(false);
@@ -225,6 +288,7 @@ export function GradingStudio({
                 finalScore: numericScore,
                 rubricScores,
                 teacherFeedback: feedbackInput,
+                annotations: annotationsMap,
               }
             : ans
         ),
@@ -381,14 +445,23 @@ export function GradingStudio({
             {/* Left: Prompt + Student Answer & Image Viewer */}
             <Card className="xl:col-span-7">
               <CardHeader className="pb-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <CardTitle className="text-base">
                     ข้อที่ {activeQuestion.orderIndex + 1} —{" "}
                     {activeSubmission.fullName}
                   </CardTitle>
-                  <Badge variant="outline">
-                    เต็ม {activeQuestion.maxScore} คะแนน
-                  </Badge>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {trackTabSwitches ? (
+                      <TabSwitchBadge
+                        studentName={activeSubmission.fullName}
+                        count={activeSubmission.tabSwitchCount ?? 0}
+                        logs={activeSubmission.tabSwitchLogs ?? []}
+                      />
+                    ) : null}
+                    <Badge variant="outline">
+                      เต็ม {activeQuestion.maxScore} คะแนน
+                    </Badge>
+                  </div>
                 </div>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -411,65 +484,26 @@ export function GradingStudio({
                 ) : null}
 
                 <div className="space-y-3">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-medium text-muted-foreground">
-                      รูปถ่ายลายมือวิธีทำ ({imageKeys.length} แผ่น)
-                    </p>
-                    {currentFileId ? (
-                      <div className="flex items-center gap-1">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() =>
-                            setZoom((z) => Math.max(0.5, Number((z - 0.25).toFixed(2))))
-                          }
-                          title="ย่อ"
-                        >
-                          <ZoomOut className="h-4 w-4" />
-                        </Button>
-                        <span className="min-w-12 text-center text-xs font-mono">
-                          {Math.round(zoom * 100)}%
-                        </span>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() =>
-                            setZoom((z) => Math.min(3, Number((z + 0.25).toFixed(2))))
-                          }
-                          title="ขยาย"
-                        >
-                          <ZoomIn className="h-4 w-4" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setRotation((r) => (r + 90) % 360)}
-                          title="หมุนภาพ 90 องศา"
-                        >
-                          <RotateCw className="h-4 w-4" />
-                          90°
-                        </Button>
-                      </div>
-                    ) : null}
-                  </div>
+                  <p className="text-xs font-medium text-muted-foreground">
+                    รูปถ่ายลายมือวิธีทำ ({imageKeys.length} แผ่น) — ขีดเขียนหรือวงจุดแก้ไขบนภาพได้โดยตรง
+                  </p>
 
                   {currentFileId && activeAnswer ? (
                     <>
-                      <div className="flex max-h-[520px] min-h-[300px] items-center justify-center overflow-auto rounded-lg border bg-slate-900/5 p-4">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={`/api/uploads/answer-image/${activeAnswer.answerId}?fileId=${encodeURIComponent(currentFileId)}`}
-                          alt="ลายมือวิธีทำของนักเรียน"
-                          style={{
-                            transform: `scale(${zoom}) rotate(${rotation}deg)`,
-                            transformOrigin: "center center",
-                          }}
-                          className="max-h-[460px] max-w-full rounded transition-transform duration-150"
-                        />
-                      </div>
+                      <AnnotatedImageEditor
+                        imageUrl={`/api/uploads/answer-image/${activeAnswer.answerId}?fileId=${encodeURIComponent(currentFileId)}`}
+                        alt="ลายมือวิธีทำของนักเรียน"
+                        strokes={annotationsMap[currentFileId] ?? []}
+                        onChangeStrokes={(next) =>
+                          handleUpdateStrokesForFile(currentFileId, next)
+                        }
+                        zoom={zoom}
+                        rotation={rotation}
+                        onZoomChange={setZoom}
+                        onRotate={() => setRotation((r) => (r + 90) % 360)}
+                        onSaveAnnotation={() => void handleSaveAnnotationOnly()}
+                        isSavingAnnotation={isSavingAnnotation}
+                      />
 
                       {imageKeys.length > 1 ? (
                         <div className="flex flex-wrap gap-2">
