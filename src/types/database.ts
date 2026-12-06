@@ -84,6 +84,7 @@ export type LessonRow = {
   title: string;
   content_md_latex: string;
   interactive_embed_url: string | null;
+  interactive_embeds_json: Json;
   video_url: string | null;
   presentation_slides_json: Json;
   order_index: number;
@@ -102,6 +103,7 @@ export type QuestionRow = {
   choices_json: Json | null;
   rubric_json: Json | null;
   difficulty_level: number;
+  is_practice_eligible: boolean;
   is_template: boolean;
   created_at: string;
   updated_at: string;
@@ -383,6 +385,7 @@ export type Database = {
           title: string;
           content_md_latex?: string;
           interactive_embed_url?: string | null;
+          interactive_embeds_json?: Json;
           video_url?: string | null;
           presentation_slides_json?: Json;
           order_index?: number;
@@ -397,6 +400,7 @@ export type Database = {
           title?: string;
           content_md_latex?: string;
           interactive_embed_url?: string | null;
+          interactive_embeds_json?: Json;
           video_url?: string | null;
           presentation_slides_json?: Json;
           order_index?: number;
@@ -431,6 +435,7 @@ export type Database = {
           choices_json?: Json | null;
           rubric_json?: Json | null;
           difficulty_level?: number;
+          is_practice_eligible?: boolean;
           is_template?: boolean;
           created_at?: string;
           updated_at?: string;
@@ -445,6 +450,7 @@ export type Database = {
           choices_json?: Json | null;
           rubric_json?: Json | null;
           difficulty_level?: number;
+          is_practice_eligible?: boolean;
           is_template?: boolean;
           created_at?: string;
           updated_at?: string;
@@ -759,6 +765,52 @@ export type Database = {
           {
             foreignKeyName: "audit_logs_actor_id_fkey";
             columns: ["actor_id"];
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      practice_sessions: {
+        Row: {
+          id: string;
+          student_id: string;
+          topic_ids: string[];
+          question_count: number;
+          duration_minutes: number | null;
+          time_spent_seconds: number;
+          score: number;
+          max_score: number;
+          details_json: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          student_id: string;
+          topic_ids?: string[];
+          question_count: number;
+          duration_minutes?: number | null;
+          time_spent_seconds?: number;
+          score?: number;
+          max_score?: number;
+          details_json?: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          student_id?: string;
+          topic_ids?: string[];
+          question_count?: number;
+          duration_minutes?: number | null;
+          time_spent_seconds?: number;
+          score?: number;
+          max_score?: number;
+          details_json?: Json;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "practice_sessions_student_id_fkey";
+            columns: ["student_id"];
             referencedRelation: "profiles";
             referencedColumns: ["id"];
           }

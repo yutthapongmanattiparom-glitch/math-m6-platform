@@ -112,7 +112,8 @@ CREATE TABLE public.lessons (
   author_id UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
   title TEXT NOT NULL,
   content_md_latex TEXT NOT NULL DEFAULT '',
-  interactive_embed_url TEXT,    -- GeoGebra / Desmos embed URL
+  interactive_embed_url TEXT,    -- GeoGebra / Desmos embed URL (legacy single)
+  interactive_embeds_json JSONB NOT NULL DEFAULT '[]'::jsonb, -- รองรับหลายกราฟ Desmos/GeoGebra
   video_url TEXT,
   presentation_slides_json JSONB NOT NULL DEFAULT '[]'::jsonb,
   order_index INT NOT NULL DEFAULT 0,
@@ -134,6 +135,7 @@ CREATE TABLE public.questions (
   choices_json JSONB,            -- สำหรับ mcq: [{"id":"a","latex":"..."}, ...] (ห้ามเก็บ is_correct ที่นี่!)
   rubric_json JSONB,             -- สำหรับ subjective: โครงสร้างเกณฑ์คะแนน (แสดงเฉพาะโครงหรือเก็บไว้ให้ครู)
   difficulty_level INT NOT NULL DEFAULT 2 CHECK (difficulty_level BETWEEN 1 AND 5),
+  is_practice_eligible BOOLEAN NOT NULL DEFAULT false, -- เปิดอนุญาตให้นำไปซ้อมสอบ A-Level ได้
   is_template BOOLEAN NOT NULL DEFAULT false, -- รองรับการสุ่มตัวเลขในระยะที่ 2
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -265,6 +267,19 @@ CREATE TABLE public.audit_logs (
   target_table TEXT NOT NULL,
   target_id UUID,
   metadata_json JSONB NOT NULL DEFAULT '{}'::jsonb,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE public.practice_sessions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  student_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  topic_ids UUID[] NOT NULL DEFAULT '{}'::uuid[],
+  question_count INT NOT NULL,
+  duration_minutes INT,
+  time_spent_seconds INT NOT NULL DEFAULT 0,
+  score NUMERIC(7,2) NOT NULL DEFAULT 0,
+  max_score NUMERIC(7,2) NOT NULL DEFAULT 0,
+  details_json JSONB NOT NULL DEFAULT '[]'::jsonb,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 

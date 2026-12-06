@@ -256,6 +256,7 @@ export function parseBulkQuestionsCsv(
               rubricItems,
               solutionLatex: rawSolution,
               gradingNotes: "",
+              isPracticeEligible: false,
             }
           : undefined,
     };

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { graphEmbedItemSchema } from "@/lib/math/graph-embed";
 import { validateAndNormalizeEmbedUrl } from "@/lib/security/embed-url";
 
 export const createTopicSchema = z.object({
@@ -57,6 +58,7 @@ export const lessonSchema = z.object({
     .trim()
     .min(1, "กรุณากรอกเนื้อหาบทเรียน"),
   interactiveEmbedUrl: optionalEmbedUrlSchema("สื่อ Interactive"),
+  interactiveEmbeds: z.array(graphEmbedItemSchema).max(10).default([]),
   videoUrl: optionalEmbedUrlSchema("ลิงก์วิดีโอ"),
   orderIndex: z.coerce
     .number()

@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, MonitorPlay, Video } from "lucide-react";
+import { GraphEmbedViewer } from "@/components/lessons/graph-embed-viewer";
 import { SafeEmbedFrame } from "@/components/lessons/safe-embed-frame";
 import { MathContent } from "@/components/math/math-content";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { parseInteractiveEmbeds } from "@/lib/math/graph-embed";
 import { createClient } from "@/lib/supabase/server";
 
 interface StudentLessonDetailPageProps {
@@ -36,6 +38,11 @@ export default async function StudentLessonDetailPage({
     .select("title, track, chapter_order, ipst_code")
     .eq("id", lesson.topic_id)
     .maybeSingle();
+
+  const graphEmbeds = parseInteractiveEmbeds(
+    lesson.interactive_embeds_json,
+    lesson.interactive_embed_url
+  );
 
   return (
     <div className="space-y-6">
@@ -80,22 +87,23 @@ export default async function StudentLessonDetailPage({
         </CardContent>
       </Card>
 
-      {lesson.interactive_embed_url && (
+      {graphEmbeds.length > 0 ? (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
               <MonitorPlay className="h-5 w-5 text-primary" />
-              <span>สื่อกราฟโต้ตอบ (Interactive Graph)</span>
+              <span>
+                กราฟโต้ตอบ (Interactive Graph) ({graphEmbeds.length} รายการ)
+              </span>
             </CardTitle>
           </CardHeader>
-          <CardContent>
-            <SafeEmbedFrame
-              url={lesson.interactive_embed_url}
-              title={lesson.title}
-            />
+          <CardContent className="space-y-4">
+            {graphEmbeds.map((embed) => (
+              <GraphEmbedViewer key={embed.id} embed={embed} />
+            ))}
           </CardContent>
         </Card>
-      )}
+      ) : null}
 
       {lesson.video_url && (
         <Card>

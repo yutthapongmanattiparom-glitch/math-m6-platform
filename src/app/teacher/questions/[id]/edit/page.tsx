@@ -94,6 +94,7 @@ export default async function EditQuestionPage({ params }: EditQuestionPageProps
           rubricItems,
           solutionLatex: answerKey?.solution_latex ?? "",
           gradingNotes: answerKey?.grading_notes ?? "",
+          isPracticeEligible: Boolean(question.is_practice_eligible),
         }}
       />
     </div>

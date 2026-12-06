@@ -8,6 +8,7 @@ import {
   BookOpen,
   ClipboardList,
   FileQuestion,
+  GraduationCap,
   LogOut,
   Menu,
   RotateCcw,
@@ -118,6 +119,13 @@ export function DashboardHeader({
               label: "แบบทดสอบ",
               icon: ClipboardList,
               active: pathname.startsWith("/student/assessments"),
+              badgeCount: 0,
+            },
+            {
+              href: "/student/practice",
+              label: "ซ้อมสอบ A-Level",
+              icon: GraduationCap,
+              active: pathname.startsWith("/student/practice"),
               badgeCount: 0,
             },
             {

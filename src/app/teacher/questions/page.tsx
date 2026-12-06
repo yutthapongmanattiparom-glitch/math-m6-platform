@@ -4,6 +4,10 @@ import { Edit, Plus } from "lucide-react";
 import { MathContent } from "@/components/math/math-content";
 import { BulkImportQuestionsDialog } from "@/components/questions/bulk-import-dialog";
 import { DeleteQuestionButton } from "@/components/questions/delete-question-button";
+import {
+  BulkPracticeControls,
+  PracticeToggleButton,
+} from "@/components/questions/practice-toggle-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -45,7 +49,9 @@ export default async function TeacherQuestionsPage({
 
   let query = supabase
     .from("questions")
-    .select("id, school_id, topic_id, type, prompt_latex, difficulty_level, created_at")
+    .select(
+      "id, school_id, topic_id, type, prompt_latex, difficulty_level, is_practice_eligible, created_at"
+    )
     .in("type", ["mcq", "short", "subjective"])
     .order("created_at", { ascending: false });
 
@@ -59,6 +65,13 @@ export default async function TeacherQuestionsPage({
   const { data: questions } = await query;
 
   const topicMap = new Map((topics ?? []).map((t) => [t.id, t]));
+  const ownAutoGradableIds = (questions ?? [])
+    .filter(
+      (q) =>
+        q.school_id === profile?.school_id &&
+        (q.type === "mcq" || q.type === "short")
+    )
+    .map((q) => q.id);
 
   return (
     <div className="space-y-6">
@@ -146,9 +159,12 @@ export default async function TeacherQuestionsPage({
         </Card>
       ) : (
         <div className="space-y-4">
+          <BulkPracticeControls eligibleCandidateIds={ownAutoGradableIds} />
           {questions.map((question, idx) => {
             const topic = topicMap.get(question.topic_id);
             const isOwnSchool = question.school_id === profile?.school_id;
+            const isAutoGradable =
+              question.type === "mcq" || question.type === "short";
 
             return (
               <Card key={question.id}>
@@ -162,6 +178,9 @@ export default async function TeacherQuestionsPage({
                       <Badge variant="outline">
                         ความยาก {question.difficulty_level}/5
                       </Badge>
+                      {question.is_practice_eligible ? (
+                        <Badge variant="success">ซ้อมสอบ A-Level</Badge>
+                      ) : null}
                       {topic ? (
                         <span className="text-xs text-muted-foreground">
                           บทที่ {topic.chapter_order}: {topic.title}
@@ -171,7 +190,13 @@ export default async function TeacherQuestionsPage({
                   </div>
 
                   {isOwnSchool ? (
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {isAutoGradable ? (
+                        <PracticeToggleButton
+                          questionId={question.id}
+                          isEligible={Boolean(question.is_practice_eligible)}
+                        />
+                      ) : null}
                       <Link href={`/teacher/questions/${question.id}/edit`}>
                         <Button variant="outline" size="sm">
                           <Edit className="h-4 w-4" />

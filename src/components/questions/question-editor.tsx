@@ -37,6 +37,7 @@ interface InitialQuestionData {
   rubricItems?: RubricItemInput[];
   solutionLatex: string;
   gradingNotes?: string;
+  isPracticeEligible?: boolean;
 }
 
 interface QuestionEditorProps {
@@ -176,6 +177,9 @@ export function QuestionEditor({ topics, initialData }: QuestionEditorProps) {
   const [gradingNotes, setGradingNotes] = useState(
     initialData?.gradingNotes ?? ""
   );
+  const [isPracticeEligible, setIsPracticeEligible] = useState(
+    initialData?.isPracticeEligible ?? false
+  );
 
   const [error, setError] = useState<string | null>(null);
   const [isPending, setIsPending] = useState(false);
@@ -238,6 +242,7 @@ export function QuestionEditor({ topics, initialData }: QuestionEditorProps) {
           : undefined,
       solutionLatex,
       gradingNotes,
+      isPracticeEligible: type === "subjective" ? false : isPracticeEligible,
     };
 
     const result = isEditing && initialData
@@ -316,6 +321,30 @@ export function QuestionEditor({ topics, initialData }: QuestionEditorProps) {
           </div>
         </CardContent>
       </Card>
+
+      {type !== "subjective" ? (
+        <Card>
+          <CardContent className="pt-5">
+            <label className="flex cursor-pointer items-start gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={isPracticeEligible}
+                onChange={(e) => setIsPracticeEligible(e.target.checked)}
+                disabled={isPending}
+                className="mt-1 h-4 w-4 accent-primary"
+              />
+              <div>
+                <p className="font-semibold text-foreground">
+                  เปิดให้ซ้อมสอบ A-Level
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  อนุญาตให้นักเรียนสุ่มโจทย์ข้อนี้ไปฝึกทำในโหมดซ้อมสอบ A-Level (ค่าเริ่มต้นคือปิด เพื่อป้องกันข้อสอบจริงรั่วไหล)
+                </p>
+              </div>
+            </label>
+          </CardContent>
+        </Card>
+      ) : null}
 
       <Card>
         <CardHeader>

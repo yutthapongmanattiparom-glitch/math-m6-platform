@@ -91,6 +91,10 @@ export async function createQuestionAction(input: QuestionInput): Promise<Questi
       choices_json: choicesJson,
       rubric_json: rubricJson,
       difficulty_level: parsed.data.difficultyLevel,
+      is_practice_eligible:
+        parsed.data.type === "subjective"
+          ? false
+          : Boolean(parsed.data.isPracticeEligible),
     })
     .select("id")
     .single();
@@ -142,6 +146,10 @@ export async function updateQuestionAction(
       choices_json: choicesJson,
       rubric_json: rubricJson,
       difficulty_level: parsed.data.difficultyLevel,
+      is_practice_eligible:
+        parsed.data.type === "subjective"
+          ? false
+          : Boolean(parsed.data.isPracticeEligible),
     })
     .eq("id", questionId)
     .eq("school_id", auth.profile.school_id)
@@ -281,4 +289,68 @@ export async function bulkImportQuestionsAction(
 
   revalidatePath("/teacher/questions");
   return { importedCount };
+}
+
+export async function toggleQuestionPracticeAction(
+  questionId: string,
+  nextEligible: boolean
+): Promise<QuestionActionResult> {
+  const auth = await getTeacherAuth();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const { error } = await auth.supabase
+    .from("questions")
+    .update({ is_practice_eligible: nextEligible })
+    .eq("id", questionId)
+    .eq("school_id", auth.profile.school_id)
+    .in("type", ["mcq", "short"]);
+
+  if (error) {
+    console.error("[toggleQuestionPracticeAction] Failed:", error);
+    return { error: "ไม่สามารถเปลี่ยนสถานะซ้อมสอบ A-Level ได้" };
+  }
+
+  revalidatePath("/teacher/questions");
+  revalidatePath("/student/practice");
+  return {
+    success: nextEligible
+      ? "เปิดเป็นข้อสอบซ้อม A-Level แล้ว"
+      : "ปิดการซ้อมสอบ A-Level สำหรับข้อนี้แล้ว",
+  };
+}
+
+export async function bulkSetPracticeEligibleAction(
+  questionIds: string[],
+  nextEligible: boolean
+): Promise<QuestionActionResult> {
+  const auth = await getTeacherAuth();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  if (!Array.isArray(questionIds) || questionIds.length === 0) {
+    return { error: "ไม่มีข้อสอบที่เลือก" };
+  }
+
+  const { error } = await auth.supabase
+    .from("questions")
+    .update({ is_practice_eligible: nextEligible })
+    .in("id", questionIds)
+    .eq("school_id", auth.profile.school_id)
+    .in("type", ["mcq", "short"]);
+
+  if (error) {
+    console.error("[bulkSetPracticeEligibleAction] Failed:", error);
+    return { error: "ไม่สามารถอัปเดตสถานะซ้อมสอบหลายข้อได้" };
+  }
+
+  revalidatePath("/teacher/questions");
+  revalidatePath("/student/practice");
+  return {
+    success: nextEligible
+      ? `เปิดซ้อมสอบ A-Level แล้ว ${questionIds.length} ข้อ`
+      : `ปิดซ้อมสอบ A-Level แล้ว ${questionIds.length} ข้อ`,
+  };
 }

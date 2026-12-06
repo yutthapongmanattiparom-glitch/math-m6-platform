@@ -3,13 +3,19 @@
 import { useActionState, useRef, useState } from "react";
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUp,
   CheckCircle2,
   Eye,
+  LineChart,
   Loader2,
+  Plus,
   Save,
+  Trash2,
   Video,
 } from "lucide-react";
 import type { LessonActionState } from "@/app/actions/lesson";
+import { GraphEmbedViewer } from "@/components/lessons/graph-embed-viewer";
 import { SafeEmbedFrame } from "@/components/lessons/safe-embed-frame";
 import { MathContent } from "@/components/math/math-content";
 import { MathToolbar } from "@/components/math/math-toolbar";
@@ -20,6 +26,12 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
+import {
+  parseInteractiveEmbeds,
+  validateAndNormalizeGraphUrl,
+  type GraphDisplayMode,
+  type GraphEmbedItem,
+} from "@/lib/math/graph-embed";
 import { validateAndNormalizeEmbedUrl } from "@/lib/security/embed-url";
 import type { LessonRow, TopicRow } from "@/types/database";
 
@@ -51,9 +63,19 @@ export function LessonEditor({
   const [content, setContent] = useState(
     initialLesson?.content_md_latex ?? ""
   );
-  const [interactiveUrl, setInteractiveUrl] = useState(
-    initialLesson?.interactive_embed_url ?? ""
+  const [graphEmbeds, setGraphEmbeds] = useState<GraphEmbedItem[]>(() =>
+    parseInteractiveEmbeds(
+      initialLesson?.interactive_embeds_json,
+      initialLesson?.interactive_embed_url
+    )
   );
+  const [newGraphTitle, setNewGraphTitle] = useState("");
+  const [newGraphUrl, setNewGraphUrl] = useState("");
+  const [newGraphCaption, setNewGraphCaption] = useState("");
+  const [newGraphMode, setNewGraphMode] =
+    useState<GraphDisplayMode>("interactive");
+  const [graphError, setGraphError] = useState<string | null>(null);
+
   const [videoUrl, setVideoUrl] = useState(initialLesson?.video_url ?? "");
   const [orderIndex, setOrderIndex] = useState(
     String(initialLesson?.order_index ?? 1)
@@ -62,8 +84,57 @@ export function LessonEditor({
     initialLesson?.is_published ?? false
   );
 
-  const interactiveValidation = validateAndNormalizeEmbedUrl(interactiveUrl);
   const videoValidation = validateAndNormalizeEmbedUrl(videoUrl);
+  const newGraphCheck = newGraphUrl.trim()
+    ? validateAndNormalizeGraphUrl(newGraphUrl, newGraphMode)
+    : null;
+
+  function handleAddGraph() {
+    setGraphError(null);
+    const check = validateAndNormalizeGraphUrl(newGraphUrl, newGraphMode);
+    if (!check.valid || !check.provider || !check.embedUrl) {
+      setGraphError(check.error ?? "ลิงก์กราฟไม่ถูกต้อง");
+      return;
+    }
+
+    const titleText =
+      newGraphTitle.trim() ||
+      (check.provider === "desmos"
+        ? `กราฟ Desmos #${graphEmbeds.length + 1}`
+        : `กราฟ GeoGebra #${graphEmbeds.length + 1}`);
+
+    setGraphEmbeds((prev) => [
+      ...prev,
+      {
+        id: `graph-${Date.now()}`,
+        title: titleText,
+        provider: check.provider!,
+        url: check.embedUrl!,
+        caption: newGraphCaption.trim(),
+        displayMode: newGraphMode,
+      },
+    ]);
+    setNewGraphTitle("");
+    setNewGraphUrl("");
+    setNewGraphCaption("");
+    setNewGraphMode("interactive");
+  }
+
+  function moveGraph(index: number, dir: -1 | 1) {
+    const target = index + dir;
+    if (target < 0 || target >= graphEmbeds.length) return;
+    setGraphEmbeds((prev) => {
+      const copy = [...prev];
+      const temp = copy[index]!;
+      copy[index] = copy[target]!;
+      copy[target] = temp;
+      return copy;
+    });
+  }
+
+  function removeGraph(id: string) {
+    setGraphEmbeds((prev) => prev.filter((item) => item.id !== id));
+  }
 
   return (
     <form action={formAction} className="space-y-6">
@@ -71,6 +142,16 @@ export function LessonEditor({
         type="hidden"
         name="isPublished"
         value={isPublished ? "true" : "false"}
+      />
+      <input
+        type="hidden"
+        name="interactiveEmbedsJson"
+        value={JSON.stringify(graphEmbeds)}
+      />
+      <input
+        type="hidden"
+        name="interactiveEmbedUrl"
+        value={graphEmbeds[0]?.url ?? ""}
       />
 
       {initialSaved && !state.error && !state.success && (
@@ -185,24 +266,127 @@ export function LessonEditor({
               />
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="interactiveEmbedUrl">
-                ลิงก์สื่อ Interactive (GeoGebra / Desmos) — ถ้ามี
-              </Label>
-              <Input
-                id="interactiveEmbedUrl"
-                name="interactiveEmbedUrl"
-                type="url"
-                value={interactiveUrl}
-                onChange={(e) => setInteractiveUrl(e.target.value)}
-                placeholder="https://www.desmos.com/calculator/... หรือ https://www.geogebra.org/m/..."
-                disabled={isPending}
-              />
-              {interactiveUrl.trim() && !interactiveValidation.valid && (
-                <p className="text-xs text-destructive">
-                  {interactiveValidation.error}
-                </p>
-              )}
+            <div className="space-y-3 rounded-xl border border-border bg-secondary/35 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <Label className="flex items-center gap-1.5 text-sm font-semibold">
+                  <LineChart className="h-4 w-4 text-primary" />
+                  <span>กราฟ Interactive (Desmos / GeoGebra) — เพิ่มได้หลายกราฟ</span>
+                </Label>
+                <Badge variant="outline" className="tabular-nums">
+                  {graphEmbeds.length} กราฟ
+                </Badge>
+              </div>
+
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <Input
+                  value={newGraphTitle}
+                  onChange={(e) => setNewGraphTitle(e.target.value)}
+                  placeholder="ชื่อกราฟ เช่น กราฟอนุพันธ์และเส้นสัมผัส"
+                  disabled={isPending}
+                />
+                <Input
+                  type="url"
+                  value={newGraphUrl}
+                  onChange={(e) => setNewGraphUrl(e.target.value)}
+                  placeholder="https://www.desmos.com/calculator/... หรือ https://www.geogebra.org/m/..."
+                  disabled={isPending}
+                />
+              </div>
+
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Input
+                  value={newGraphCaption}
+                  onChange={(e) => setNewGraphCaption(e.target.value)}
+                  placeholder="คำอธิบายสั้นๆ ชวนนักเรียนลองเลื่อนสไลเดอร์ (ถ้ามี)"
+                  disabled={isPending}
+                  className="flex-1"
+                />
+                <select
+                  value={newGraphMode}
+                  onChange={(e) =>
+                    setNewGraphMode(e.target.value as GraphDisplayMode)
+                  }
+                  disabled={isPending}
+                  aria-label="รูปแบบการแสดงผลกราฟ"
+                  className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs"
+                >
+                  <option value="interactive">
+                    เปิดแถบสมการและสไลเดอร์เต็มรูปแบบ (แนะนำ)
+                  </option>
+                  <option value="compact">แสดงเฉพาะกราฟ (Compact)</option>
+                </select>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="sm"
+                  disabled={isPending || !newGraphUrl.trim()}
+                  onClick={handleAddGraph}
+                >
+                  <Plus className="h-4 w-4" />
+                  เพิ่มกราฟ
+                </Button>
+              </div>
+
+              {graphError ? (
+                <p className="text-xs text-destructive">{graphError}</p>
+              ) : null}
+
+              {newGraphCheck?.warning ? (
+                <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-900">
+                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                  <span>{newGraphCheck.warning}</span>
+                </div>
+              ) : null}
+
+              {graphEmbeds.length > 0 ? (
+                <div className="space-y-3 pt-2">
+                  {graphEmbeds.map((embed, idx) => (
+                    <div key={embed.id} className="space-y-2">
+                      <div className="flex items-center justify-between gap-2 text-xs">
+                        <span className="font-medium text-muted-foreground">
+                          กราฟลำดับที่ {idx + 1}
+                        </span>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7"
+                            disabled={idx === 0 || isPending}
+                            onClick={() => moveGraph(idx, -1)}
+                            title="เลื่อนขึ้น"
+                          >
+                            <ArrowUp className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7"
+                            disabled={idx === graphEmbeds.length - 1 || isPending}
+                            onClick={() => moveGraph(idx, 1)}
+                            title="เลื่อนลง"
+                          >
+                            <ArrowDown className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-destructive hover:text-destructive"
+                            disabled={isPending}
+                            onClick={() => removeGraph(embed.id)}
+                            title="ลบกราฟ"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
+                      </div>
+                      <GraphEmbedViewer embed={embed} />
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
 
             <div className="space-y-2">
@@ -285,15 +469,14 @@ export function LessonEditor({
               </p>
             )}
 
-            {interactiveUrl.trim() && (
-              <div className="space-y-2 border-t pt-4">
-                <p className="text-sm font-semibold text-slate-900">
-                  สื่อกราฟโต้ตอบ (Interactive)
+            {graphEmbeds.length > 0 && (
+              <div className="space-y-3 border-t pt-4">
+                <p className="text-sm font-semibold text-foreground">
+                  กราฟโต้ตอบ Interactive ({graphEmbeds.length} รายการ)
                 </p>
-                <SafeEmbedFrame
-                  url={interactiveUrl}
-                  title={title || "สื่อ Interactive"}
-                />
+                {graphEmbeds.map((embed) => (
+                  <GraphEmbedViewer key={embed.id} embed={embed} />
+                ))}
               </div>
             )}
 

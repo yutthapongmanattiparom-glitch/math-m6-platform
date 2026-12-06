@@ -28,6 +28,7 @@ export const questionInputSchema = z
     rubricItems: z.array(rubricItemSchema).optional(),
     solutionLatex: z.string().trim().optional().default(""),
     gradingNotes: z.string().trim().optional().default(""),
+    isPracticeEligible: z.boolean().optional().default(false),
   })
   .superRefine((data, ctx) => {
     if (data.type === "mcq") {
