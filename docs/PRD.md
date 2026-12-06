@@ -1,51 +1,70 @@
-# Engineering & Agent Rules — Math M.6 Platform
+# Product Requirements Document (PRD): Math M.6 Learning & Assessment Platform — MVP Phase 1
 
-ไฟล์นี้คือกฎบังคับสำหรับ AI Agent (Antigravity) และนักพัฒนาทุกคน ห้ามละเมิดกฎในหมวด Security และ Architecture โดยเด็ดขาด
+## 1. ภาพรวมและเป้าหมายของผลิตภัณฑ์
+แพลตฟอร์มการเรียนรู้และการวัดประเมินผลวิชาคณิตศาสตร์ระดับชั้นมัธยมศึกษาปีที่ 6 (อ้างอิงหลักสูตรแกนกลางฯ สสวท. ฉบับปรับปรุง 2560) ออกแบบเป็น Responsive Web Application รองรับการใช้งานบนคอมพิวเตอร์ แท็บเล็ต และมือถือ
 
-## 1. Tech Stack Lock (ห้ามเปลี่ยนเครื่องมือหลักโดยไม่ได้รับอนุญาต)
-- **Framework:** Next.js (App Router) + TypeScript (`strict: true`)
-- **Styling & UI:** Tailwind CSS + shadcn/ui + Lucide Icons
-- **Database & Auth:** Supabase (PostgreSQL + `@supabase/ssr`)
-- **Math Rendering:** KaTeX (`katex` / `react-katex`) — ห้ามใช้ `dangerouslySetInnerHTML` โดยไม่ผ่านการ sanitize หรือใช้ KaTeX render option `throwOnError: false`
-- **Object Storage:** Cloudflare R2 (เชื่อมต่อผ่าน `@aws-sdk/client-s3` ด้วย Presigned URL จากฝั่ง Server เท่านั้น)
-- **Spreadsheet Export:** `exceljs` หรือ `xlsx` (รองรับภาษาไทยสมบูรณ์)
-- **Validation:** `zod` สำหรับตรวจสอบ Input ทุก API Route และ Server Action
+**เป้าหมายของ MVP ระยะที่ 1:**
+1. นำไปทดลองสอนและสอบจริงในห้องเรียน ม.6 (นำร่อง 1–2 บท เช่น แคลคูลัสเบื้องต้น / ลำดับและอนุกรม)
+2. ลดภาระงานออกข้อสอบ ตรวจข้อสอบ และรวบรวมคะแนนส่งออก ปพ.5 ของครู
+3. เก็บชุดข้อมูลภาพถ่ายลายมือวิธีทำอัตนัยและคะแนน Rubric จริง เพื่อเตรียมต่อยอดสู่ระบบ AI ตรวจอัตนัยในระยะที่ 3
 
-## 2. Critical Security & Anti-Cheat Rules (กฎเหล็กด้านความปลอดภัย)
-1. **ZERO Answer Key Leakage:**
-   - เฉลยข้อสอบถูกแยกไว้ในตาราง `question_answer_keys` เท่านั้น
-   - ห้าม query ตาราง `question_answer_keys` จาก Client Component หรือส่งคอลัมน์เฉลยลงไปใน payload ของหน้านักเรียนระหว่างทำสอบเด็ดขาด
-   - การตรวจข้อสอบปรนัยและเติมคำตอบสั้น ต้องทำงานผ่าน **Server Action หรือ Next.js API Route** ที่ใช้สิทธิ์ Server (Service Role หรือ Secure RPC) หลังนักเรียนกดยืนยันส่งข้อสอบเท่านั้น
-2. **RLS First:**
-   - ทุกตารางในฐานข้อมูลต้องเปิด Row-Level Security (RLS)
-   - ห้ามใช้ `SUPABASE_SERVICE_ROLE_KEY` ในโค้ดฝั่ง Client หรือไฟล์ที่นำเข้าโดย Client Component เด็ดขาด ใช้ได้เฉพาะ Server-side utilities ที่จำเป็น (เช่น ระบบตัดเกรดอัตโนมัติ หรือเขียน `audit_logs`)
-3. **Server-Side Time Enforcement:**
-   - ห้ามเชื่อเวลาจากเครื่องของนักเรียนในการตรวจว่าหมดเวลาสอบแล้วหรือยัง ต้องตรวจสอบเทียบกับ `NOW()` ของ Server / Database เสมอ (อนุโลม Grace Period สูงสุด 30 วินาทีสำหรับการซิงก์หลังหมดเวลา)
-4. **Private Exam Images (PDPA Compliance):**
-   - บัคเก็ต Cloudflare R2 ที่เก็บรูปถ่ายลายมือนักเรียนต้องเป็น **Private Bucket** ห้ามเปิด Public URL
-   - การอัปโหลดและเปิดดูรูปภาพต้องขอ **Presigned URL อายุสั้น** (Upload: 5 นาที, View: 15 นาที) ผ่าน API Route ที่ตรวจสอบสิทธิ์แล้วว่าผู้ขอเป็นเจ้าของคำตอบหรือครูประจำห้องนั้นจริง
-5. **Audit Trail:**
-   - ทุกครั้งที่ครูแก้ไขคะแนนสอบ (`final_score`) หลังจากประกาศผลแล้ว หรือส่งออกข้อมูลคะแนนทั้งห้อง ต้องบันทึกเหตุการณ์ลงตาราง `audit_logs`
+## 2. บทบาทผู้ใช้งาน (User Roles)
+- **Admin (`admin`):** จัดการข้อมูลโรงเรียน บัญชีครู และสิทธิ์การใช้งานระดับโรงเรียน
+- **Teacher (`teacher`):** สร้างห้องเรียน จัดการเนื้อหา เปิดโหมดสอนหน้าห้อง สร้างข้อสอบ ตรวจข้อสอบอัตนัย ดูสถิติข้อสอบ และส่งออกคะแนน
+- **Student (`student`):** เข้าร่วมห้องเรียนด้วยรหัส เรียนรู้ผ่านสื่อ Interactive ทำข้อสอบปรนัย/อัตนัย ดูผลประเมินรายบุคคล และทบทวนโจทย์ที่ทำผิด
 
-## 3. Math UX & Performance Rules
-1. **Math Equation Input:**
-   - สร้าง Reusable Component `<MathToolbar />` สำหรับจิ้มแทรกสัญลักษณ์ ม.6 (LaTeX) ลงใน Textarea พร้อม `<MathPreview />` แสดงผล KaTeX แบบ Real-time ข้างใต้
-2. **Client-Side Image Compression:**
-   - ก่อนอัปโหลดภาพวิธีทำอัตนัยขึ้น R2 ต้องประมวลผลบนเบราว์เซอร์ (Canvas API) ให้ผู้ใช้ครอป/หมุนภาพได้ แปลงเป็นความกว้างสูงสุด 1600px คุณภาพ WebP/JPEG โดยให้ขนาดไฟล์ไม่เกิน **300 KB**
-3. **Offline-Resilient Exam State:**
-   - ระหว่างทำสอบ เก็บ Draft คำตอบไว้ใน `localStorage` ด้วย Key รูปแบบ `exam_draft:{assessmentId}:{studentId}` ทุกครั้งที่คำตอบเปลี่ยน และ Debounce ซิงก์ขึ้นฐานข้อมูลทุก 5–10 วินาที
-   - แสดงสถานะการเชื่อมต่อชัดเจนบนมุมขวาบน (`บันทึกแล้ว` / `กำลังซิงก์` / `ออฟไลน์ — บันทึกในเครื่องแล้ว`)
-4. **Iframe Security สำหรับสื่อ Interactive:**
-   - การฝัง GeoGebra / Desmos ต้องตรวจสอบ URL Whitelist (`geogebra.org`, `desmos.com`, `youtube.com`, `youtu.be`) ก่อนบันทึกและก่อน Render `<iframe>`
+## 3. ขอบเขตฟีเจอร์ MVP ระยะที่ 1
 
-## 4. Coding & Antigravity Workflow Rules
-1. **Plan Before Coding:** ก่อนสร้างหรือแก้ไขไฟล์มากกว่า 2 ไฟล์ ให้สรุปแผนรายการไฟล์ที่จะสร้าง/แก้ และผลกระทบต่อตารางฐานข้อมูลให้ผู้ใช้ยืนยันก่อนทุกครั้ง
-2. **Vertical Slices:** พัฒนาและทดสอบให้จบทีละโมดูลตามลำดับ:
-   - Slice 1: Auth + Profile + Classroom & Join Code
-   - Slice 2: Lessons + KaTeX + Interactive Embed + Presentation Mode
-   - Slice 3: Question Bank + Rubric Builder + Assessment Setup
-   - Slice 4: Student Exam Runner (Auto-save + Image Upload + Server Auto-grade)
-   - Slice 5: Teacher Grading Studio + Individual Report + Excel Export
-3. **No Silent Mock Data:** ห้ามใส่ข้อมูลจำลอง (Hardcoded Mock Data) ทิ้งไว้ในโค้ด Production ให้เชื่อมต่อกับฐานข้อมูล Supabase จริงตั้งแต่ Slice 1
-4. **Type Safety:** สร้าง TypeScript types จาก Schema ของ Supabase และห้ามใช้ `any` ในโค้ดธุรกิจหลัก
-5. **UI Language:** อินเทอร์เฟซทั้งหมดสำหรับครูและนักเรียนต้องเป็น **ภาษาไทยที่อ่านเป็นธรรมชาติ** (หลีกเลี่ยงการแปลตรงตัวจากภาษาอังกฤษ) และรองรับฟอนต์ภาษาไทยที่อ่านง่าย (เช่น `IBM Plex Sans Thai` หรือ `Prompt`) คู่กับฟอนต์คณิตศาสตร์ของ KaTeX
+### 3.1 Must-Have (P0 — ต้องมีครบจึงจะเปิดทดลองใช้ได้)
+1. **Authentication & Classroom Management**
+   - ระบบลงทะเบียน/เข้าสู่ระบบแยกตามบทบาท (`teacher`, `student`, `admin`) ผูกกับ `school_id`
+   - ครูสร้างห้องเรียน (ระบุปีการศึกษา ภาคเรียน และแผนการเรียน) และสร้างรหัสเข้าร่วม (`join_code`) 6 หลัก
+   - นักเรียนกรอกรหัส `join_code` เพื่อเข้าร่วมห้องเรียน และดูรายชื่อห้องที่ตนเองสังกัด
+2. **M.6 Math Content & Interactive Teaching Hub**
+   - จัดหมวดหมู่บทเรียนตามรายวิชา (พื้นฐาน / เพิ่มเติม) และลำดับบท
+   - แสดงผลสมการคณิตศาสตร์คมชัดด้วย KaTeX (ทั้ง Inline และ Block)
+   - รองรับการฝังสื่อกราฟโต้ตอบ (GeoGebra / Desmos Embed URL) และลิงก์วิดีโอสั้น
+   - **Presentation Mode (สำหรับครู):** โหมดเต็มจอสำหรับฉายขึ้นโปรเจกเตอร์ ซ่อนเมนูจัดการและข้อมูลนักเรียน มีปุ่มเปิดเฉลยทีละขั้น
+3. **Exam Authoring & Rubric Builder (ฝั่งครู)**
+   - สร้างคลังข้อสอบรองรับ 3 ประเภท: ปรนัย (`mcq`), เติมคำตอบสั้น (`short`), และอัตนัยแสดงวิธีทำ (`subjective`)
+   - มีแถบแป้นพิมพ์สมการลัดสำหรับคณิตศาสตร์ ม.6 (lim, dy/dx, integral, sum, x-bar, sigma, เศษส่วน, ยกกำลัง, ราก) โดยครูไม่ต้องจำโค้ด LaTeX
+   - สำหรับข้อสอบอัตนัย ครูสามารถกำหนดเกณฑ์ให้คะแนนทีละขั้น (Step-by-step Rubric) และน้ำหนักคะแนนในแต่ละขั้นได้
+   - ตั้งค่าชุดข้อสอบ: เลือกห้องเรียน, กำหนดเวลาเปิด–ปิด, จำกัดเวลาทำสอบ (นาที), เปิด/ปิดการสุ่มลำดับข้อและตัวเลือก
+4. **Offline-Resilient Exam Center (ฝั่งนักเรียน)**
+   - หน้าจอทำข้อสอบไร้สิ่งรบกวน แสดงตัวจับเวลานับถอยหลัง และแถบเลขข้อแยกสีสถานะ (ทำแล้ว / ยังไม่ทำ / ปักธง)
+   - **Auto-Save:** บันทึกคำตอบลง `localStorage` ทุก 5 วินาที และซิงก์เข้าฐานข้อมูลเป็นระยะ ป้องกันคำตอบหายหาก Wi-Fi โรงเรียนหลุด
+   - **การส่งข้อสอบอัตนัย:** รองรับการพิมพ์สมการ หรือการถ่ายรูป/อัปโหลดภาพลายมือจากกระดาษ พร้อมเครื่องมือหมุนภาพ ครอปภาพ (Crop) ปรับภาพขาว–ดำคอนทราสต์สูง และย่อขนาดไฟล์ก่อนส่ง
+   - ตรวจคะแนนข้อสอบปรนัยอัตโนมัติฝั่ง Server ทันทีเมื่อกดส่ง
+5. **Teacher Grading Studio (Split-Screen)**
+   - หน้าจอแบ่ง 2 ฝั่ง: ฝั่งซ้ายแสดงภาพวิธีทำของนักเรียน (ซูม/หมุนภาพได้) ฝั่งขวาแสดงรายการเกณฑ์ Rubric ให้ครูติ๊กหรือกรอกคะแนนทีละขั้น พร้อมช่องพิมพ์คำอธิบายรายบุคคล
+   - มีปุ่มลัด "บันทึกและไปคนถัดไป" เพื่อความรวดเร็วในการตรวจทั้งห้อง
+6. **Individual Assessment Report & Export**
+   - ฝั่งนักเรียน: ดูคะแนนแยกตามบทเรียนและทักษะย่อย พร้อมดูเฉลยและคำอธิบายจากครูหลังครูประกาศผล
+   - ฝั่งครู: ตารางคะแนนรวมทั้งห้อง และปุ่มส่งออกไฟล์ `.xlsx` / `.csv` ที่จัดคอลัมน์เลขที่ ชื่อ–สกุล และคะแนนแต่ละชิ้นงานให้พร้อมนำไปกรอก ปพ.5
+
+### 3.2 Should-Have (P1 — พัฒนาต่อเมื่อ P0 ผ่านการทดสอบ)
+- **Item Analysis (วิเคราะห์ข้อสอบปรนัย):** คำนวณค่าความยาก (p-value) และค่าอำนาจจำแนก (r-value) พร้อมกราฟสัดส่วนตัวเลือกที่นักเรียนตอบในแต่ละข้อ
+- **Mistake Bank (สมุดโจทย์ผิด):** รวบรวมข้อสอบปรนัยที่นักเรียนตอบผิดมาแสดงในหน้ารวมเพื่อทบทวนซ้ำ
+- **Whiteboard Overlay:** ปากกาและยางลบพื้นฐานสำหรับขีดเขียนทับหน้าจอใน Presentation Mode
+
+### 3.3 Out of Scope (เลื่อนไประยะที่ 2–3 — ห้ามทำใน MVP นี้)
+- ระบบ AI OCR และ AI ตรวจข้อสอบอัตนัยอัตโนมัติ (เตรียมเพียงตาราง `ai_grading_logs` รอไว้)
+- ระบบสร้างโจทย์สุ่มตัวเลข (Dynamic Variable Generator)
+- ระบบแบบฝึกหัดปรับระดับความยากอัตโนมัติ (Adaptive Engine) และ Native Mobile App
+
+## 4. โครงสร้างเส้นทางหน้าเว็บหลัก (Route Architecture)
+- `/login`, `/register` — ยืนยันตัวตน
+- `/teacher/dashboard` — ภาพรวมห้องเรียนและงานค้างตรวจ
+- `/teacher/classrooms/[id]` — จัดการนักเรียน งาน และการส่งออกคะแนน ปพ.5
+- `/teacher/lessons` & `/teacher/lessons/[id]/present` — จัดการบทเรียนและโหมดสอนหน้าห้อง
+- `/teacher/assessments` & `/teacher/assessments/[id]/grade` — สร้างข้อสอบและหน้าจอ Grading Studio
+- `/student/dashboard` — แผนที่บทเรียน งานค้างส่ง และความคืบหน้ารายบุคคล
+- `/student/lessons/[id]` — หน้าเรียนพร้อมสื่อ Interactive และกระดาษทด
+- `/student/exams/[id]` — หน้าจอทำข้อสอบแบบไร้สิ่งรบกวน
+- `/student/mastery` — รายงานผลรายบุคคลและ Mistake Bank
+
+## 5. เกณฑ์การยอมรับงาน (Definition of Done)
+- นักเรียนไม่สามารถเปิด Network Tab หรือยิง API เพื่อดูเฉลยข้อสอบ (`question_answer_keys`) หรือแก้ไขคะแนนตนเองได้
+- การปิด–เปิดอินเทอร์เน็ตระหว่างทำข้อสอบปรนัยต้องไม่ทำให้คำตอบที่เลือกไว้หายไป
+- ภาพถ่ายอัตนัยที่อัปโหลดจากมือถือต้องถูกบีบอัดเหลือขนาดไม่เกิน 300 KB ก่อนส่งขึ้น Storage
+- ระบบคำนวณคะแนนปรนัยและส่งออกไฟล์ Excel ภาษาไทยได้ถูกต้องโดยภาษาไทยไม่เพี้ยน (UTF-8 BOM สำหรับ CSV / รูปแบบมาตรฐานสำหรับ XLSX)

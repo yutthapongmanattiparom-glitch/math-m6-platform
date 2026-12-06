@@ -56,6 +56,8 @@ CREATE TABLE public.profiles (
   email TEXT NOT NULL,
   full_name TEXT NOT NULL,
   student_no TEXT,               -- เลขประจำตัวนักเรียน (สำหรับส่งออก ปพ.5)
+  grade_level TEXT,              -- ระดับชั้น เช่น ม.6
+  room_no TEXT,                  -- ห้องเรียน เช่น 1
   classroom_seat_no INT,         -- เลขที่ในห้อง
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -311,6 +313,31 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
   SELECT school_id FROM public.profiles WHERE id = auth.uid();
 $$;
 
+CREATE OR REPLACE FUNCTION public.is_student_enrolled(p_classroom_id UUID)
+RETURNS BOOLEAN
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  RETURN EXISTS (
+    SELECT 1 FROM public.classroom_enrollments ce
+    WHERE ce.classroom_id = p_classroom_id
+      AND ce.student_id = auth.uid()
+      AND ce.status = 'active'
+  );
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.is_school_classroom(p_classroom_id UUID)
+RETURNS BOOLEAN
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+  RETURN EXISTS (
+    SELECT 1 FROM public.classrooms c
+    WHERE c.id = p_classroom_id
+      AND c.school_id = public.auth_school_id()
+  );
+END;
+$$;
+
 -- Trigger ป้องกันนักเรียนยิง API แอบแก้ไขคะแนนหรือคอมเมนต์ครูด้วยตนเอง
 CREATE OR REPLACE FUNCTION public.prevent_student_score_tampering()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
@@ -482,25 +509,18 @@ CREATE POLICY "Teachers and admins manage school classrooms"
 
 CREATE POLICY "Students view enrolled classrooms"
   ON public.classrooms FOR SELECT
-  USING (
-    EXISTS (
-      SELECT 1 FROM public.classroom_enrollments ce
-      WHERE ce.classroom_id = classrooms.id
-        AND ce.student_id = auth.uid()
-        AND ce.status = 'active'
-    )
-  );
+  USING (public.is_student_enrolled(id));
 
 -- --- classroom_enrollments ---
 CREATE POLICY "Teachers manage enrollments in school classrooms"
   ON public.classroom_enrollments FOR ALL
   USING (
     public.auth_user_role() IN ('teacher', 'admin')
-    AND EXISTS (
-      SELECT 1 FROM public.classrooms c
-      WHERE c.id = classroom_enrollments.classroom_id
-        AND c.school_id = public.auth_school_id()
-    )
+    AND public.is_school_classroom(classroom_id)
+  )
+  WITH CHECK (
+    public.auth_user_role() IN ('teacher', 'admin')
+    AND public.is_school_classroom(classroom_id)
   );
 
 CREATE POLICY "Students view own enrollments"

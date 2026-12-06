@@ -1,0 +1,21 @@
+import Link from "next/link";
+import { Calculator } from "lucide-react";
+import { RegisterForm } from "@/components/auth/register-form";
+
+export default function RegisterPage() {
+  return (
+    <main className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 py-10">
+      <Link
+        href="/"
+        className="mb-6 flex items-center gap-2.5 text-slate-900 transition hover:opacity-80"
+      >
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+          <Calculator className="h-5 w-5" />
+        </div>
+        <span className="text-lg font-semibold">คณิตศาสตร์ ม.6</span>
+      </Link>
+
+      <RegisterForm />
+    </main>
+  );
+}
