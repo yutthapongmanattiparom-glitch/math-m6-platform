@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
+import { assertCanManageAssessment } from "@/lib/auth/classroom-access";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
 
@@ -49,47 +49,15 @@ export async function GET(
       );
     }
 
-    const supabase = await createClient();
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
-
-    if (!user) {
+    const access = await assertCanManageAssessment(id);
+    if ("error" in access) {
       return NextResponse.json(
-        { error: "กรุณาเข้าสู่ระบบก่อนส่งออกข้อมูล" },
-        { status: 401 }
+        { error: access.error },
+        { status: access.status }
       );
     }
 
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("id, school_id, role")
-      .eq("id", user.id)
-      .maybeSingle();
-
-    if (!profile || (profile.role !== "teacher" && profile.role !== "admin")) {
-      return NextResponse.json(
-        { error: "เฉพาะครูหรือผู้ดูแลระบบเท่านั้นที่สามารถส่งออกคะแนนได้" },
-        { status: 403 }
-      );
-    }
-
-    const { data: assessment } = await supabase
-      .from("assessments")
-      .select("id, title, classroom_id, classrooms!inner(id, name, school_id)")
-      .eq("id", id)
-      .maybeSingle();
-
-    const classroom = assessment?.classrooms as unknown as
-      | { id: string; name: string; school_id: string }
-      | undefined;
-
-    if (!assessment || !classroom || classroom.school_id !== profile.school_id) {
-      return NextResponse.json(
-        { error: "ไม่พบชุดแบบทดสอบ หรือไม่มีสิทธิ์เข้าถึงห้องเรียนนี้" },
-        { status: 404 }
-      );
-    }
+    const { supabase, profile, assessment, classroom } = access;
 
     const [{ data: enrollments }, { data: submissions }] = await Promise.all([
       supabase

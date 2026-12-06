@@ -2,6 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import {
+  assertCanManageAssessment,
+  assertCanManageClassroom,
+} from "@/lib/auth/classroom-access";
 import { gradeShortAnswer } from "@/lib/grading/short-answer";
 import { deleteAnswerImageFromDrive } from "@/lib/storage/drive-bridge";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -34,65 +38,24 @@ export interface SubmitAssessmentResult {
   maxPossibleScore?: number;
 }
 
-async function getTeacherAuth() {
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { supabase, error: "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่" as const };
-  }
-
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("id, school_id, role")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (profileError || !profile) {
-    return { supabase, error: "ไม่พบข้อมูลโปรไฟล์ผู้ใช้งาน" as const };
-  }
-
-  if (profile.role !== "teacher" && profile.role !== "admin") {
-    return {
-      supabase,
-      error: "เฉพาะครูหรือผู้ดูแลระบบเท่านั้นที่สามารถจัดการชุดแบบทดสอบได้" as const,
-    };
-  }
-
-  return { supabase, profile };
-}
-
 export async function createAssessmentAction(
   input: AssessmentInput
 ): Promise<AssessmentActionResult> {
-  const auth = await getTeacherAuth();
-  if ("error" in auth) {
-    return { error: auth.error };
-  }
-
   const parsed = assessmentInputSchema.safeParse(input);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "ข้อมูลชุดแบบทดสอบไม่ถูกต้อง" };
   }
 
-  const { data: classroom } = await auth.supabase
-    .from("classrooms")
-    .select("id")
-    .eq("id", parsed.data.classroomId)
-    .eq("school_id", auth.profile.school_id)
-    .maybeSingle();
-
-  if (!classroom) {
-    return { error: "ไม่พบห้องเรียนที่เลือก หรือไม่มีสิทธิ์จัดการห้องเรียนนี้" };
+  const access = await assertCanManageClassroom(parsed.data.classroomId);
+  if ("error" in access) {
+    return { error: access.error };
   }
 
-  const { data: created, error: insertError } = await auth.supabase
+  const { data: created, error: insertError } = await access.supabase
     .from("assessments")
     .insert({
       classroom_id: parsed.data.classroomId,
-      created_by: auth.profile.id,
+      created_by: access.profile.id,
       title: parsed.data.title,
       description: parsed.data.description || null,
       mode: parsed.data.mode,
@@ -125,13 +88,13 @@ export async function createAssessmentAction(
     order_index: idx,
   }));
 
-  const { error: itemsError } = await auth.supabase
+  const { error: itemsError } = await access.supabase
     .from("assessment_questions")
     .insert(itemRows);
 
   if (itemsError) {
     console.error("[createAssessmentAction] Failed to insert assessment_questions:", itemsError);
-    await auth.supabase.from("assessments").delete().eq("id", created.id);
+    await access.supabase.from("assessments").delete().eq("id", created.id);
     return { error: "ไม่สามารถเพิ่มโจทย์เข้าชุดแบบทดสอบได้" };
   }
 
@@ -144,28 +107,24 @@ export async function updateAssessmentAction(
   assessmentId: string,
   input: AssessmentInput
 ): Promise<AssessmentActionResult> {
-  const auth = await getTeacherAuth();
-  if ("error" in auth) {
-    return { error: auth.error };
-  }
-
   const parsed = assessmentInputSchema.safeParse(input);
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "ข้อมูลชุดแบบทดสอบไม่ถูกต้อง" };
   }
 
-  const { data: classroom } = await auth.supabase
-    .from("classrooms")
-    .select("id")
-    .eq("id", parsed.data.classroomId)
-    .eq("school_id", auth.profile.school_id)
-    .maybeSingle();
-
-  if (!classroom) {
-    return { error: "ไม่พบห้องเรียนที่เลือก หรือไม่มีสิทธิ์จัดการห้องเรียนนี้" };
+  const currentAccess = await assertCanManageAssessment(assessmentId);
+  if ("error" in currentAccess) {
+    return { error: currentAccess.error };
   }
 
-  const { data: updated, error: updateError } = await auth.supabase
+  const targetClassroomAccess = await assertCanManageClassroom(
+    parsed.data.classroomId
+  );
+  if ("error" in targetClassroomAccess) {
+    return { error: targetClassroomAccess.error };
+  }
+
+  const { data: updated, error: updateError } = await currentAccess.supabase
     .from("assessments")
     .update({
       classroom_id: parsed.data.classroomId,
@@ -195,7 +154,7 @@ export async function updateAssessmentAction(
     return { error: "ไม่สามารถอัปเดตชุดแบบทดสอบได้" };
   }
 
-  const { error: deleteItemsError } = await auth.supabase
+  const { error: deleteItemsError } = await currentAccess.supabase
     .from("assessment_questions")
     .delete()
     .eq("assessment_id", assessmentId);
@@ -212,7 +171,7 @@ export async function updateAssessmentAction(
     order_index: idx,
   }));
 
-  const { error: insertItemsError } = await auth.supabase
+  const { error: insertItemsError } = await currentAccess.supabase
     .from("assessment_questions")
     .insert(itemRows);
 
@@ -232,12 +191,12 @@ export async function toggleAssessmentPublishedAction(
   assessmentId: string,
   nextPublished: boolean
 ): Promise<AssessmentActionResult> {
-  const auth = await getTeacherAuth();
-  if ("error" in auth) {
-    return { error: auth.error };
+  const access = await assertCanManageAssessment(assessmentId);
+  if ("error" in access) {
+    return { error: access.error };
   }
 
-  const { error } = await auth.supabase
+  const { error } = await access.supabase
     .from("assessments")
     .update({ is_published: nextPublished })
     .eq("id", assessmentId);
@@ -258,12 +217,12 @@ export async function toggleAssessmentResultsAction(
   assessmentId: string,
   nextReleased: boolean
 ): Promise<AssessmentActionResult> {
-  const auth = await getTeacherAuth();
-  if ("error" in auth) {
-    return { error: auth.error };
+  const access = await assertCanManageAssessment(assessmentId);
+  if ("error" in access) {
+    return { error: access.error };
   }
 
-  const { error } = await auth.supabase
+  const { error } = await access.supabase
     .from("assessments")
     .update({ results_released: nextReleased })
     .eq("id", assessmentId);
@@ -664,24 +623,12 @@ export async function deleteAssessmentAction(
     return { error: "รหัสชุดแบบทดสอบไม่ถูกต้อง" };
   }
 
-  const auth = await getTeacherAuth();
-  if ("error" in auth) {
-    return { error: auth.error };
+  const access = await assertCanManageAssessment(assessmentId);
+  if ("error" in access) {
+    return { error: access.error };
   }
 
-  const { data: assessment } = await auth.supabase
-    .from("assessments")
-    .select("id, title, classroom_id, classrooms!inner(id, school_id)")
-    .eq("id", assessmentId)
-    .maybeSingle();
-
-  const classroom = assessment?.classrooms as unknown as
-    | { id: string; school_id: string }
-    | undefined;
-
-  if (!assessment || !classroom || classroom.school_id !== auth.profile.school_id) {
-    return { error: "ไม่พบชุดแบบทดสอบ หรือไม่มีสิทธิ์ลบชุดแบบทดสอบนี้" };
-  }
+  const { supabase, profile, assessment, classroom } = access;
 
   // Best-effort cleanup of Drive images for all submissions of this assessment
   const admin = createAdminClient();
@@ -714,7 +661,7 @@ export async function deleteAssessmentAction(
     }
   }
 
-  const { error: deleteError } = await auth.supabase
+  const { error: deleteError } = await supabase
     .from("assessments")
     .delete()
     .eq("id", assessment.id);
@@ -725,8 +672,8 @@ export async function deleteAssessmentAction(
   }
 
   await admin.from("audit_logs").insert({
-    school_id: auth.profile.school_id,
-    actor_id: auth.profile.id,
+    school_id: profile.school_id,
+    actor_id: profile.id,
     action: "DELETE_ASSESSMENT",
     target_table: "assessments",
     target_id: assessment.id,

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { assertCanManageClassroom } from "@/lib/auth/classroom-access";
 import { deleteAnswerImageFromDrive } from "@/lib/storage/drive-bridge";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -292,40 +293,12 @@ export async function removeStudentFromClassroomAction(params: {
     return { error: "ข้อมูลห้องเรียนหรือนักเรียนไม่ถูกต้อง" };
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { error: "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่" };
+  const access = await assertCanManageClassroom(params.classroomId);
+  if ("error" in access) {
+    return { error: access.error };
   }
 
-  const { data: callerProfile } = await supabase
-    .from("profiles")
-    .select("id, school_id, role")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (
-    !callerProfile ||
-    (callerProfile.role !== "teacher" && callerProfile.role !== "admin")
-  ) {
-    return { error: "คุณไม่มีสิทธิ์จัดการรายชื่อนักเรียนในห้องเรียน" };
-  }
-
-  const { data: classroom } = await supabase
-    .from("classrooms")
-    .select("id, school_id")
-    .eq("id", params.classroomId)
-    .eq("school_id", callerProfile.school_id)
-    .maybeSingle();
-
-  if (!classroom) {
-    return { error: "ไม่พบห้องเรียน หรือไม่มีสิทธิ์จัดการห้องเรียนนี้" };
-  }
-
-  const { error } = await supabase
+  const { error } = await access.supabase
     .from("classroom_enrollments")
     .update({ status: "dropped" })
     .eq("classroom_id", params.classroomId)

@@ -30,20 +30,26 @@ export default async function TeacherLayout({
     redirect("/student/dashboard");
   }
 
+  let pendingQuery = supabase
+    .from("submissions")
+    .select("id, assessments!inner(classrooms!inner(school_id, teacher_id))", {
+      count: "exact",
+      head: true,
+    })
+    .eq("status", "submitted")
+    .eq("assessments.classrooms.school_id", profile.school_id);
+
+  if (profile.role === "teacher") {
+    pendingQuery = pendingQuery.eq("assessments.classrooms.teacher_id", user.id);
+  }
+
   const [{ data: school }, { count: pendingGradingCount }] = await Promise.all([
     supabase
       .from("schools")
       .select("name")
       .eq("id", profile.school_id)
       .maybeSingle(),
-    supabase
-      .from("submissions")
-      .select("id, assessments!inner(classrooms!inner(school_id))", {
-        count: "exact",
-        head: true,
-      })
-      .eq("status", "submitted")
-      .eq("assessments.classrooms.school_id", profile.school_id),
+    pendingQuery,
   ]);
 
   return (

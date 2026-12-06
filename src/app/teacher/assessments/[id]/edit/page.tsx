@@ -4,7 +4,7 @@ import { ArrowLeft } from "lucide-react";
 import { AssessmentEditor } from "@/components/assessments/assessment-editor";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { createClient } from "@/lib/supabase/server";
+import { assertCanManageAssessment } from "@/lib/auth/classroom-access";
 
 interface EditAssessmentPageProps {
   params: Promise<{ id: string }>;
@@ -14,7 +14,22 @@ export default async function EditAssessmentPage({
   params,
 }: EditAssessmentPageProps) {
   const { id } = await params;
-  const supabase = await createClient();
+  const access = await assertCanManageAssessment(id);
+  if ("error" in access) {
+    notFound();
+  }
+  const supabase = access.supabase;
+
+  let classroomQuery = supabase
+    .from("classrooms")
+    .select("*")
+    .eq("school_id", access.profile.school_id)
+    .eq("is_archived", false)
+    .order("created_at", { ascending: false });
+
+  if (access.profile.role === "teacher") {
+    classroomQuery = classroomQuery.eq("teacher_id", access.profile.id);
+  }
 
   const [
     { data: assessment },
@@ -30,11 +45,7 @@ export default async function EditAssessmentPage({
       .select("question_id, max_score, order_index")
       .eq("assessment_id", id)
       .order("order_index", { ascending: true }),
-    supabase
-      .from("classrooms")
-      .select("*")
-      .eq("is_archived", false)
-      .order("created_at", { ascending: false }),
+    classroomQuery,
     supabase.from("topics").select("*").order("chapter_order", { ascending: true }),
     supabase
       .from("questions")

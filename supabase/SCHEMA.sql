@@ -363,6 +363,42 @@ BEGIN
 END;
 $$;
 
+CREATE OR REPLACE FUNCTION public.can_manage_classroom(p_classroom_id UUID)
+RETURNS BOOLEAN
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+DECLARE
+  v_role public.user_role;
+  v_school_id UUID;
+BEGIN
+  SELECT role, school_id INTO v_role, v_school_id
+  FROM public.profiles
+  WHERE id = auth.uid();
+
+  IF v_role IS NULL OR v_school_id IS NULL THEN
+    RETURN false;
+  END IF;
+
+  IF v_role = 'admin' THEN
+    RETURN EXISTS (
+      SELECT 1 FROM public.classrooms c
+      WHERE c.id = p_classroom_id
+        AND c.school_id = v_school_id
+    );
+  END IF;
+
+  IF v_role = 'teacher' THEN
+    RETURN EXISTS (
+      SELECT 1 FROM public.classrooms c
+      WHERE c.id = p_classroom_id
+        AND c.school_id = v_school_id
+        AND c.teacher_id = auth.uid()
+    );
+  END IF;
+
+  RETURN false;
+END;
+$$;
+
 -- Trigger ป้องกันนักเรียนยิง API แอบแก้ไขคะแนนหรือคอมเมนต์ครูด้วยตนเอง
 CREATE OR REPLACE FUNCTION public.prevent_student_score_tampering()
 RETURNS TRIGGER LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
@@ -523,34 +559,13 @@ CREATE POLICY "Users update own basic profile"
   WITH CHECK (id = auth.uid() AND role = public.auth_user_role() AND school_id = public.auth_school_id());
 
 -- --- classrooms ---
-CREATE POLICY "Teachers and admins view school classrooms"
+CREATE POLICY "Teachers view own classrooms and admins view school classrooms"
   ON public.classrooms FOR SELECT
-  USING (
-    school_id = public.auth_school_id()
-    AND public.auth_user_role() IN ('teacher', 'admin')
-  );
+  USING (public.can_manage_classroom(id));
 
-CREATE POLICY "Teachers and admins create school classrooms"
+CREATE POLICY "Teachers create own classrooms and admins create school classrooms"
   ON public.classrooms FOR INSERT
   WITH CHECK (
-    school_id = public.auth_school_id()
-    AND public.auth_user_role() IN ('teacher', 'admin')
-  );
-
-CREATE POLICY "Teachers and admins update school classrooms"
-  ON public.classrooms FOR UPDATE
-  USING (
-    school_id = public.auth_school_id()
-    AND public.auth_user_role() IN ('teacher', 'admin')
-  )
-  WITH CHECK (
-    school_id = public.auth_school_id()
-    AND public.auth_user_role() IN ('teacher', 'admin')
-  );
-
-CREATE POLICY "Admins delete any school classroom and teachers delete own"
-  ON public.classrooms FOR DELETE
-  USING (
     school_id = public.auth_school_id()
     AND (
       public.auth_user_role() = 'admin'
@@ -558,21 +573,30 @@ CREATE POLICY "Admins delete any school classroom and teachers delete own"
     )
   );
 
+CREATE POLICY "Teachers update own classrooms and admins update school classrooms"
+  ON public.classrooms FOR UPDATE
+  USING (public.can_manage_classroom(id))
+  WITH CHECK (
+    school_id = public.auth_school_id()
+    AND (
+      public.auth_user_role() = 'admin'
+      OR (public.auth_user_role() = 'teacher' AND teacher_id = auth.uid())
+    )
+  );
+
+CREATE POLICY "Admins delete any school classroom and teachers delete own"
+  ON public.classrooms FOR DELETE
+  USING (public.can_manage_classroom(id));
+
 CREATE POLICY "Students view enrolled classrooms"
   ON public.classrooms FOR SELECT
   USING (public.is_student_enrolled(id));
 
 -- --- classroom_enrollments ---
-CREATE POLICY "Teachers manage enrollments in school classrooms"
+CREATE POLICY "Teachers manage enrollments in own classrooms"
   ON public.classroom_enrollments FOR ALL
-  USING (
-    public.auth_user_role() IN ('teacher', 'admin')
-    AND public.is_school_classroom(classroom_id)
-  )
-  WITH CHECK (
-    public.auth_user_role() IN ('teacher', 'admin')
-    AND public.is_school_classroom(classroom_id)
-  );
+  USING (public.can_manage_classroom(classroom_id))
+  WITH CHECK (public.can_manage_classroom(classroom_id));
 
 CREATE POLICY "Students view own enrollments"
   ON public.classroom_enrollments FOR SELECT

@@ -1,15 +1,22 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  AlertTriangle,
   CheckCircle2,
+  ChevronDown,
   ChevronRight,
+  ChevronUp,
   Clock,
   Loader2,
   Save,
+  Sparkles,
+  Square,
+  Undo2,
 } from "lucide-react";
 import {
+  aiGradeSubmissionAnswerAction,
   gradeSubmissionAnswerAction,
   saveAnswerAnnotationAction,
 } from "@/app/actions/grading";
@@ -25,6 +32,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { AiGradingDraft } from "@/lib/ai/subjective-grader";
 import type {
   AnnotationStroke,
   AnswerAnnotationsMap,
@@ -157,6 +165,24 @@ export function GradingStudio({
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  // AI Co-pilot state
+  const [aiDraftsByAnswerId, setAiDraftsByAnswerId] = useState<
+    Record<string, AiGradingDraft>
+  >({});
+  const [isAiGrading, setIsAiGrading] = useState(false);
+  const [aiError, setAiError] = useState<string | null>(null);
+  const [showTranscription, setShowTranscription] = useState(false);
+  const [undoSnapshot, setUndoSnapshot] = useState<{
+    scoreInput: string;
+    rubricScores: Record<string, number>;
+    feedbackInput: string;
+  } | null>(null);
+  const [batchProgress, setBatchProgress] = useState<{
+    current: number;
+    total: number;
+  } | null>(null);
+  const stopBatchRef = useRef(false);
+
   function syncFormFromSelection(
     nextSubId: string,
     nextQId: string,
@@ -177,6 +203,9 @@ export function GradingStudio({
     setRotation(0);
     setError(null);
     setSuccessMsg(null);
+    setAiError(null);
+    setUndoSnapshot(null);
+    setShowTranscription(false);
   }
 
   function handleSelectSubmission(subId: string) {
@@ -201,6 +230,114 @@ export function GradingStudio({
       ...prev,
       [fileId]: nextStrokes,
     }));
+  }
+
+  async function handleRunAiSingle() {
+    if (!activeSubmission || !activeAnswer) return;
+    setAiError(null);
+    setIsAiGrading(true);
+
+    const result = await aiGradeSubmissionAnswerAction({
+      assessmentId,
+      submissionId: activeSubmission.submissionId,
+      answerId: activeAnswer.answerId,
+    });
+
+    setIsAiGrading(false);
+
+    if (result.error || !result.draft) {
+      setAiError(result.error ?? "ไม่สามารถรับผลวิเคราะห์จาก AI ได้");
+      return;
+    }
+
+    setAiDraftsByAnswerId((prev) => ({
+      ...prev,
+      [activeAnswer.answerId]: result.draft!,
+    }));
+  }
+
+  function handleApplyAiDraft(draft: AiGradingDraft) {
+    setUndoSnapshot({
+      scoreInput,
+      rubricScores: { ...rubricScores },
+      feedbackInput,
+    });
+
+    if (draft.rubric_scores.length > 0) {
+      const nextRubric: Record<string, number> = {};
+      for (const item of draft.rubric_scores) {
+        nextRubric[item.criterion_id] = item.suggested_score;
+      }
+      setRubricScores(nextRubric);
+    }
+
+    setScoreInput(String(draft.suggested_total_score));
+    setFeedbackInput(draft.suggested_feedback);
+  }
+
+  function handleUndoAiApply() {
+    if (!undoSnapshot) return;
+    setScoreInput(undoSnapshot.scoreInput);
+    setRubricScores(undoSnapshot.rubricScores);
+    setFeedbackInput(undoSnapshot.feedbackInput);
+    setUndoSnapshot(null);
+  }
+
+  async function handleRunAiBatchRemaining() {
+    if (!activeQuestion) return;
+
+    const pendingTargets: Array<{ submissionId: string; answerId: string }> = [];
+    for (const sub of submissions) {
+      const ans = sub.answers.find(
+        (a) => a.questionId === activeQuestion.questionId
+      );
+      if (
+        ans &&
+        ans.finalScore === null &&
+        !aiDraftsByAnswerId[ans.answerId] &&
+        (ans.textLatex.trim().length > 0 || ans.imageKeys.length > 0)
+      ) {
+        pendingTargets.push({
+          submissionId: sub.submissionId,
+          answerId: ans.answerId,
+        });
+      }
+    }
+
+    if (pendingTargets.length === 0) {
+      setAiError("ไม่มีข้อที่รอตรวจและยังไม่เคยให้ AI ร่างผลตรวจในข้อนี้");
+      return;
+    }
+
+    setAiError(null);
+    stopBatchRef.current = false;
+    setBatchProgress({ current: 0, total: pendingTargets.length });
+
+    for (let i = 0; i < pendingTargets.length; i += 1) {
+      if (stopBatchRef.current) break;
+      const target = pendingTargets[i]!;
+      setBatchProgress({ current: i + 1, total: pendingTargets.length });
+
+      const result = await aiGradeSubmissionAnswerAction({
+        assessmentId,
+        submissionId: target.submissionId,
+        answerId: target.answerId,
+      });
+
+      if (result.error) {
+        setAiError(`หยุดการตรวจชุดอัตโนมัติ (ข้อที่ ${i + 1}/${pendingTargets.length}): ${result.error}`);
+        break;
+      }
+
+      if (result.draft) {
+        setAiDraftsByAnswerId((prev) => ({
+          ...prev,
+          [target.answerId]: result.draft!,
+        }));
+      }
+    }
+
+    setBatchProgress(null);
   }
 
   async function handleSaveAnnotationOnly() {
@@ -534,12 +671,206 @@ export function GradingStudio({
               </CardContent>
             </Card>
 
-            {/* Right: Rubric & Score Form */}
+            {/* Right: Rubric & Score Form + AI Co-pilot */}
             <Card className="xl:col-span-5">
               <CardHeader className="pb-3">
-                <CardTitle className="text-base">ให้คะแนนและข้อเสนอแนะ</CardTitle>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <CardTitle className="text-base">ให้คะแนนและข้อเสนอแนะ</CardTitle>
+                  {activeAnswer ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      disabled={isAiGrading || Boolean(batchProgress)}
+                      onClick={() => void handleRunAiSingle()}
+                      className="gap-1.5 border border-primary/25 bg-accent/70 text-accent-foreground hover:bg-accent"
+                    >
+                      {isAiGrading ? (
+                        <>
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                          AI กำลังวิเคราะห์...
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="h-3.5 w-3.5 text-primary" />
+                          ให้ AI ช่วยตรวจข้อนี้
+                        </>
+                      )}
+                    </Button>
+                  ) : null}
+                </div>
+
+                {/* Batch AI Draft Assistant */}
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-secondary/40 px-2.5 py-1.5 text-xs">
+                  {batchProgress ? (
+                    <>
+                      <span className="inline-flex items-center gap-1.5 font-medium tabular-nums text-primary">
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        AI กำลังร่างผลตรวจ {batchProgress.current}/{batchProgress.total}...
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-6 px-2 text-[11px] text-destructive"
+                        onClick={() => {
+                          stopBatchRef.current = true;
+                        }}
+                      >
+                        <Square className="h-3 w-3" />
+                        หยุด
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <span className="text-muted-foreground">
+                        ร่างผลตรวจหลายรายการทีละข้อ
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        className="h-6 px-2 text-[11px] text-primary hover:text-primary"
+                        disabled={isAiGrading}
+                        onClick={() => void handleRunAiBatchRemaining()}
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        AI ช่วยตรวจร่างข้อที่เหลือ
+                      </Button>
+                    </>
+                  )}
+                </div>
               </CardHeader>
               <CardContent className="space-y-4">
+                {aiError ? (
+                  <Alert variant="destructive">
+                    <p className="text-xs">{aiError}</p>
+                  </Alert>
+                ) : null}
+
+                {activeAnswer && aiDraftsByAnswerId[activeAnswer.answerId] ? (() => {
+                  const draft = aiDraftsByAnswerId[activeAnswer.answerId]!;
+                  const confMeta =
+                    draft.confidence === "high"
+                      ? {
+                          label: "ความมั่นใจสูง",
+                          cls: "border-emerald-200 bg-emerald-50 text-emerald-800",
+                        }
+                      : draft.confidence === "medium"
+                        ? {
+                            label: "ความมั่นใจปานกลาง",
+                            cls: "border-amber-200 bg-amber-50 text-amber-800",
+                          }
+                        : {
+                            label: "ความมั่นใจต่ำ — ควรตรวจละเอียด",
+                            cls: "border-rose-200 bg-rose-50 text-rose-800",
+                          };
+
+                  return (
+                    <div className="space-y-3 rounded-xl border border-primary/25 bg-[#FBF9F4] p-3.5 shadow-2xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="flex items-center gap-1.5 text-xs font-bold text-foreground">
+                          <Sparkles className="h-3.5 w-3.5 text-primary" />
+                          ผลวิเคราะห์จาก AI (ร่าง — รอครูยืนยัน)
+                        </p>
+                        <Badge variant="outline" className={cn("text-[11px]", confMeta.cls)}>
+                          {confMeta.label}
+                        </Badge>
+                      </div>
+
+                      {draft.warning ? (
+                        <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs text-amber-900">
+                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                          <span>{draft.warning}</span>
+                        </div>
+                      ) : null}
+
+                      {/* Collapsible transcribed work */}
+                      <div className="rounded-lg border border-border/70 bg-white">
+                        <button
+                          type="button"
+                          onClick={() => setShowTranscription((v) => !v)}
+                          className="flex w-full cursor-pointer items-center justify-between px-3 py-2 text-left text-xs font-semibold text-foreground"
+                        >
+                          <span>วิธีทำที่ AI แกะจากลายมือนักเรียน</span>
+                          {showTranscription ? (
+                            <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" />
+                          ) : (
+                            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                          )}
+                        </button>
+                        {showTranscription ? (
+                          <div className="border-t border-border/60 px-3 py-2.5 text-xs">
+                            <MathContent content={draft.transcribed_work} />
+                          </div>
+                        ) : null}
+                      </div>
+
+                      {/* Rubric reasons */}
+                      {draft.rubric_scores.length > 0 ? (
+                        <div className="space-y-1.5">
+                          <p className="text-[11px] font-semibold text-muted-foreground">
+                            คะแนนที่ AI เสนอรายเกณฑ์:
+                          </p>
+                          {draft.rubric_scores.map((r, rIdx) => (
+                            <div
+                              key={`${r.criterion_id}-${rIdx}`}
+                              className="rounded-lg border border-border/60 bg-white px-2.5 py-2 text-xs"
+                            >
+                              <div className="flex items-center justify-between gap-2 font-semibold">
+                                <span className="truncate">
+                                  ขั้นที่ {rIdx + 1}
+                                </span>
+                                <span className="shrink-0 tabular-nums text-primary">
+                                  {r.suggested_score} / {r.max_score}
+                                </span>
+                              </div>
+                              <div className="mt-1 text-[11px] text-muted-foreground">
+                                <MathContent content={r.reason} />
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : null}
+
+                      <div className="rounded-lg border border-border/60 bg-white px-3 py-2 text-xs">
+                        <p className="mb-1 font-semibold text-foreground">
+                          คะแนนรวมที่เสนอ:{" "}
+                          <span className="tabular-nums text-primary">
+                            {draft.suggested_total_score} / {activeQuestion.maxScore} คะแนน
+                          </span>
+                        </p>
+                        <div className="text-muted-foreground">
+                          <MathContent content={draft.suggested_feedback} />
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          className="h-8 text-xs"
+                          onClick={() => handleApplyAiDraft(draft)}
+                        >
+                          นำคะแนนและคอมเมนต์ไปกรอกลงฟอร์ม
+                        </Button>
+                        {undoSnapshot ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-8 text-xs"
+                            onClick={handleUndoAiApply}
+                          >
+                            <Undo2 className="h-3.5 w-3.5" />
+                            ย้อนกลับค่าเดิม
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+                  );
+                })() : null}
+
                 {error ? (
                   <Alert variant="destructive">
                     <p>{error}</p>

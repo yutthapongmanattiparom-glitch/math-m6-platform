@@ -36,13 +36,19 @@ export default async function TeacherAnalyticsPage({
     redirect("/student/dashboard");
   }
 
+  let classroomsQuery = supabase
+    .from("classrooms")
+    .select("id, name")
+    .eq("school_id", profile.school_id)
+    .eq("is_archived", false)
+    .order("created_at", { ascending: false });
+
+  if (profile.role === "teacher") {
+    classroomsQuery = classroomsQuery.eq("teacher_id", profile.id);
+  }
+
   const [{ data: classrooms }, { data: topics }] = await Promise.all([
-    supabase
-      .from("classrooms")
-      .select("id, name")
-      .eq("school_id", profile.school_id)
-      .eq("is_archived", false)
-      .order("created_at", { ascending: false }),
+    classroomsQuery,
     supabase
       .from("topics")
       .select("id, title, chapter_order, track")

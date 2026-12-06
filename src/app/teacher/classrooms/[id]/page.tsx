@@ -20,7 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { createClient } from "@/lib/supabase/server";
+import { assertCanManageClassroom } from "@/lib/auth/classroom-access";
 import { formatThaiDate } from "@/lib/utils";
 
 interface ClassroomDetailPageProps {
@@ -57,7 +57,11 @@ export default async function TeacherClassroomDetailPage({
   params,
 }: ClassroomDetailPageProps) {
   const { id } = await params;
-  const supabase = await createClient();
+  const access = await assertCanManageClassroom(id);
+  if ("error" in access) {
+    notFound();
+  }
+  const supabase = access.supabase;
 
   const { data: classroom } = await supabase
     .from("classrooms")

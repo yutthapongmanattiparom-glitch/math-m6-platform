@@ -8,7 +8,7 @@ import {
 } from "@/components/assessments/grading-studio";
 import { Button } from "@/components/ui/button";
 import { parseAnnotationsMap } from "@/lib/annotations/types";
-import { createClient } from "@/lib/supabase/server";
+import { assertCanManageAssessment } from "@/lib/auth/classroom-access";
 
 interface TeacherGradePageProps {
   params: Promise<{ id: string }>;
@@ -21,7 +21,11 @@ export default async function TeacherGradePage({
 }: TeacherGradePageProps) {
   const { id } = await params;
   const { submissionId: initialSubmissionId } = await searchParams;
-  const supabase = await createClient();
+  const access = await assertCanManageAssessment(id);
+  if ("error" in access) {
+    notFound();
+  }
+  const supabase = access.supabase;
 
   const { data: assessment } = await supabase
     .from("assessments")

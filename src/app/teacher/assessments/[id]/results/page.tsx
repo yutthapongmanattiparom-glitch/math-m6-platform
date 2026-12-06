@@ -23,7 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { createClient } from "@/lib/supabase/server";
+import { assertCanManageAssessment } from "@/lib/auth/classroom-access";
 
 interface TeacherAssessmentResultsPageProps {
   params: Promise<{ id: string }>;
@@ -33,7 +33,11 @@ export default async function TeacherAssessmentResultsPage({
   params,
 }: TeacherAssessmentResultsPageProps) {
   const { id } = await params;
-  const supabase = await createClient();
+  const access = await assertCanManageAssessment(id);
+  if ("error" in access) {
+    notFound();
+  }
+  const supabase = access.supabase;
 
   const { data: assessment } = await supabase
     .from("assessments")

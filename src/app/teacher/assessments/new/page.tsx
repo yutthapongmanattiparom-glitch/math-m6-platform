@@ -3,20 +3,30 @@ import { ArrowLeft } from "lucide-react";
 import { AssessmentEditor } from "@/components/assessments/assessment-editor";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { createClient } from "@/lib/supabase/server";
+import { getTeacherOrAdminAuth } from "@/lib/auth/classroom-access";
 
 export default async function NewAssessmentPage() {
-  const supabase = await createClient();
+  const auth = await getTeacherOrAdminAuth();
+  if ("error" in auth) {
+    return null;
+  }
+
+  let classroomQuery = auth.supabase
+    .from("classrooms")
+    .select("*")
+    .eq("school_id", auth.profile.school_id)
+    .eq("is_archived", false)
+    .order("created_at", { ascending: false });
+
+  if (auth.profile.role === "teacher") {
+    classroomQuery = classroomQuery.eq("teacher_id", auth.profile.id);
+  }
 
   const [{ data: classrooms }, { data: topics }, { data: questions }] =
     await Promise.all([
-      supabase
-        .from("classrooms")
-        .select("*")
-        .eq("is_archived", false)
-        .order("created_at", { ascending: false }),
-      supabase.from("topics").select("*").order("chapter_order", { ascending: true }),
-      supabase
+      classroomQuery,
+      auth.supabase.from("topics").select("*").order("chapter_order", { ascending: true }),
+      auth.supabase
         .from("questions")
         .select("id, topic_id, type, prompt_latex, difficulty_level")
         .in("type", ["mcq", "short", "subjective"])

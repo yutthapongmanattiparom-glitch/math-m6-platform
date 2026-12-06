@@ -47,7 +47,7 @@ export async function GET(
     const { data: answer } = await supabase
       .from("submission_answers")
       .select(
-        "id, image_keys_json, submissions!inner(id, student_id, assessments!inner(id, classrooms!inner(id, school_id)))"
+        "id, image_keys_json, submissions!inner(id, student_id, assessments!inner(id, classrooms!inner(id, school_id, teacher_id)))"
       )
       .eq("id", answerId)
       .maybeSingle();
@@ -61,17 +61,21 @@ export async function GET(
       student_id: string;
       assessments: {
         id: string;
-        classrooms: { id: string; school_id: string };
+        classrooms: { id: string; school_id: string; teacher_id: string };
       };
     };
 
     const isStudentOwner =
       profile.role === "student" && submission.student_id === user.id;
-    const isSchoolTeacherOrAdmin =
-      (profile.role === "teacher" || profile.role === "admin") &&
+    const isSchoolAdmin =
+      profile.role === "admin" &&
       submission.assessments.classrooms.school_id === profile.school_id;
+    const isClassroomTeacherOwner =
+      profile.role === "teacher" &&
+      submission.assessments.classrooms.school_id === profile.school_id &&
+      submission.assessments.classrooms.teacher_id === user.id;
 
-    if (!isStudentOwner && !isSchoolTeacherOrAdmin) {
+    if (!isStudentOwner && !isSchoolAdmin && !isClassroomTeacherOwner) {
       return NextResponse.json(
         { error: "คุณไม่มีสิทธิ์เข้าถึงรูปภาพคำตอบนี้" },
         { status: 403 }

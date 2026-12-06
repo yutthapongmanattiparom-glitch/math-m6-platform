@@ -2,9 +2,15 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import {
+  analyzeSubjectiveAnswerWithGemini,
+  type AiGradingDraft,
+  type RubricCriterionForAI,
+} from "@/lib/ai/subjective-grader";
 import { answerAnnotationsMapSchema } from "@/lib/annotations/types";
+import { assertCanManageAssessment } from "@/lib/auth/classroom-access";
+import { downloadAnswerImageFromDrive } from "@/lib/storage/drive-bridge";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { createClient } from "@/lib/supabase/server";
 import type { Json } from "@/types/database";
 
 const gradeAnswerSchema = z.object({
@@ -36,38 +42,12 @@ export async function gradeSubmissionAnswerAction(
     };
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { error: "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่" };
+  const access = await assertCanManageAssessment(parsed.data.assessmentId);
+  if ("error" in access) {
+    return { error: access.error };
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id, school_id, role")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (!profile || (profile.role !== "teacher" && profile.role !== "admin")) {
-    return { error: "เฉพาะครูหรือผู้ดูแลระบบเท่านั้นที่สามารถตรวจข้อสอบได้" };
-  }
-
-  const { data: assessment } = await supabase
-    .from("assessments")
-    .select("id, results_released, classrooms!inner(id, school_id)")
-    .eq("id", parsed.data.assessmentId)
-    .maybeSingle();
-
-  const classroom = assessment?.classrooms as unknown as
-    | { id: string; school_id: string }
-    | undefined;
-
-  if (!assessment || !classroom || classroom.school_id !== profile.school_id) {
-    return { error: "ไม่พบแบบทดสอบ หรือไม่มีสิทธิ์ตรวจคะแนนในห้องเรียนนี้" };
-  }
+  const { supabase, profile, assessment } = access;
 
   const { data: submission } = await supabase
     .from("submissions")
@@ -257,40 +237,12 @@ export async function saveAnswerAnnotationAction(
     return { error: "ข้อมูลรอยตรวจไม่ถูกต้อง" };
   }
 
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-
-  if (!user) {
-    return { error: "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่" };
+  const access = await assertCanManageAssessment(parsed.data.assessmentId);
+  if ("error" in access) {
+    return { error: access.error };
   }
 
-  const { data: profile } = await supabase
-    .from("profiles")
-    .select("id, school_id, role")
-    .eq("id", user.id)
-    .maybeSingle();
-
-  if (!profile || (profile.role !== "teacher" && profile.role !== "admin")) {
-    return { error: "เฉพาะครูหรือผู้ดูแลระบบเท่านั้นที่สามารถบันทึกรอยตรวจได้" };
-  }
-
-  const { data: assessment } = await supabase
-    .from("assessments")
-    .select("id, classrooms!inner(id, school_id)")
-    .eq("id", parsed.data.assessmentId)
-    .maybeSingle();
-
-  const classroom = assessment?.classrooms as unknown as
-    | { id: string; school_id: string }
-    | undefined;
-
-  if (!assessment || !classroom || classroom.school_id !== profile.school_id) {
-    return { error: "ไม่มีสิทธิ์บันทึกรอยตรวจในห้องเรียนนี้" };
-  }
-
-  const { error } = await supabase
+  const { error } = await access.supabase
     .from("submission_answers")
     .update({
       annotation_json: parsed.data.annotationJson as Json,
@@ -303,7 +255,153 @@ export async function saveAnswerAnnotationAction(
     return { error: "ไม่สามารถบันทึกรอยตรวจลงฐานข้อมูลได้" };
   }
 
-  revalidatePath(`/teacher/assessments/${assessment.id}/grade`);
-  revalidatePath(`/student/assessments/${assessment.id}`);
+  revalidatePath(`/teacher/assessments/${access.assessment.id}/grade`);
+  revalidatePath(`/student/assessments/${access.assessment.id}`);
   return { success: "บันทึกรอยตรวจเรียบร้อยแล้ว" };
+}
+
+const aiGradeInputSchema = z.object({
+  assessmentId: z.string().uuid(),
+  submissionId: z.string().uuid(),
+  answerId: z.string().uuid(),
+});
+
+export async function aiGradeSubmissionAnswerAction(
+  input: z.infer<typeof aiGradeInputSchema>
+): Promise<{ error?: string; draft?: AiGradingDraft }> {
+  const parsed = aiGradeInputSchema.safeParse(input);
+  if (!parsed.success) {
+    return { error: "ข้อมูลคำตอบสำหรับให้ AI ช่วยตรวจไม่ถูกต้อง" };
+  }
+
+  // Strict server-side authorization: only owning teacher or school admin
+  const access = await assertCanManageAssessment(parsed.data.assessmentId);
+  if ("error" in access) {
+    return { error: access.error };
+  }
+
+  const { supabase, assessment } = access;
+
+  const { data: submission } = await supabase
+    .from("submissions")
+    .select("id, assessment_id")
+    .eq("id", parsed.data.submissionId)
+    .eq("assessment_id", assessment.id)
+    .maybeSingle();
+
+  if (!submission) {
+    return { error: "ไม่พบรายการส่งข้อสอบในชุดแบบทดสอบนี้" };
+  }
+
+  const { data: answer } = await supabase
+    .from("submission_answers")
+    .select("id, question_id, answer_json, image_keys_json")
+    .eq("id", parsed.data.answerId)
+    .eq("submission_id", submission.id)
+    .maybeSingle();
+
+  if (!answer) {
+    return { error: "ไม่พบคำตอบของนักเรียนในข้อนี้" };
+  }
+
+  const [{ data: aqItem }, { data: question }, { data: answerKey }] =
+    await Promise.all([
+      supabase
+        .from("assessment_questions")
+        .select("max_score")
+        .eq("assessment_id", assessment.id)
+        .eq("question_id", answer.question_id)
+        .maybeSingle(),
+      supabase
+        .from("questions")
+        .select("id, type, prompt_latex, rubric_json")
+        .eq("id", answer.question_id)
+        .maybeSingle(),
+      supabase
+        .from("question_answer_keys")
+        .select("solution_latex, grading_notes")
+        .eq("question_id", answer.question_id)
+        .maybeSingle(),
+    ]);
+
+  if (!aqItem || !question) {
+    return { error: "ไม่พบข้อมูลโจทย์และคะแนนเต็มของข้อนี้" };
+  }
+
+  const studentText =
+    (answer.answer_json as { text_latex?: string } | null)?.text_latex ?? "";
+
+  const imageKeys = Array.isArray(answer.image_keys_json)
+    ? (answer.image_keys_json as unknown[])
+        .filter((k): k is string => typeof k === "string" && k.length > 0)
+        .slice(0, 3)
+    : [];
+
+  if (!studentText.trim() && imageKeys.length === 0) {
+    return {
+      error: "นักเรียนยังไม่ได้พิมพ์วิธีทำหรือแนบรูปภาพคำตอบในข้อนี้",
+    };
+  }
+
+  // Download student images server-side from Google Drive Bridge
+  const images: Array<{ mimeType: string; base64Data: string }> = [];
+  let totalImageBytes = 0;
+  const MAX_TOTAL_BYTES = 10 * 1024 * 1024; // 10MB guard
+
+  for (const fileId of imageKeys) {
+    try {
+      const { bytes, mimeType } = await downloadAnswerImageFromDrive(fileId);
+      if (totalImageBytes + bytes.length > MAX_TOTAL_BYTES) {
+        break;
+      }
+      totalImageBytes += bytes.length;
+      images.push({
+        mimeType,
+        base64Data: bytes.toString("base64"),
+      });
+    } catch (driveErr) {
+      console.error(
+        "[aiGradeSubmissionAnswerAction] Failed to download Drive image:",
+        driveErr
+      );
+      return {
+        error:
+          "ไม่สามารถดึงรูปถ่ายวิธีทำจาก Google Drive เพื่อส่งให้ AI วิเคราะห์ได้ กรุณาลองใหม่อีกครั้ง",
+      };
+    }
+  }
+
+  const rubricItems: RubricCriterionForAI[] = Array.isArray(question.rubric_json)
+    ? (
+        question.rubric_json as Array<{
+          id?: string;
+          criterion?: string;
+          max_points?: number;
+        }>
+      ).map((r, idx) => ({
+        id: r.id ?? `step-${idx + 1}`,
+        criterion: r.criterion ?? "",
+        maxPoints: Number(r.max_points ?? 1),
+      }))
+    : [];
+
+  try {
+    const draft = await analyzeSubjectiveAnswerWithGemini({
+      promptLatex: question.prompt_latex,
+      solutionLatex: answerKey?.solution_latex ?? null,
+      gradingNotes: answerKey?.grading_notes ?? null,
+      maxScore: Number(aqItem.max_score),
+      rubricItems,
+      studentText,
+      images,
+    });
+    return { draft };
+  } catch (err) {
+    return {
+      error:
+        err instanceof Error
+          ? err.message
+          : "เกิดข้อผิดพลาดระหว่างให้ AI วิเคราะห์คำตอบ",
+    };
+  }
 }

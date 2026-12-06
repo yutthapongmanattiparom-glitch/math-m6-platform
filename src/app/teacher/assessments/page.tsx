@@ -8,7 +8,7 @@ import { DeleteAssessmentButton } from "@/components/assessments/delete-assessme
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { createClient } from "@/lib/supabase/server";
+import { getTeacherOrAdminAuth } from "@/lib/auth/classroom-access";
 
 const MODE_LABELS: Record<string, string> = {
   practice: "แบบฝึกหัด",
@@ -17,14 +17,24 @@ const MODE_LABELS: Record<string, string> = {
 };
 
 export default async function TeacherAssessmentsPage() {
-  const supabase = await createClient();
+  const auth = await getTeacherOrAdminAuth();
+  if ("error" in auth) {
+    return null;
+  }
 
-  const { data: assessments } = await supabase
+  let query = auth.supabase
     .from("assessments")
     .select(
-      "id, title, mode, time_limit_min, is_published, results_released, created_at, classrooms(name), assessment_questions(question_id, questions(type)), submissions(id, status)"
+      "id, title, mode, time_limit_min, is_published, results_released, created_at, classrooms!inner(name, school_id, teacher_id), assessment_questions(question_id, questions(type)), submissions(id, status)"
     )
+    .eq("classrooms.school_id", auth.profile.school_id)
     .order("created_at", { ascending: false });
+
+  if (auth.profile.role === "teacher") {
+    query = query.eq("classrooms.teacher_id", auth.profile.id);
+  }
+
+  const { data: assessments } = await query;
 
   return (
     <div className="space-y-6">
