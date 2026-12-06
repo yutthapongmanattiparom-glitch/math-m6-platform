@@ -52,6 +52,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import {
+  EnrichmentExamDoodle,
+  StudyBooksDoodle,
+} from "@/components/ui/math-illustrations";
 import type {
   LearningResourceCategory,
   MathTrack,
@@ -467,19 +471,26 @@ export function ResourceManagerClient({
   return (
     <div className="space-y-6">
       {/* Page Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2">
-            {isExam ? (
-              <Award className="h-6 w-6 text-primary" />
-            ) : (
-              <FileText className="h-6 w-6 text-primary" />
-            )}
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              {pageTitle}
-            </h1>
+      <div className="flex flex-col gap-4 border-b border-border/80 pb-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex items-center gap-4">
+          {isExam ? (
+            <EnrichmentExamDoodle className="hidden h-16 w-auto shrink-0 sm:block" />
+          ) : (
+            <StudyBooksDoodle className="hidden h-16 w-auto shrink-0 sm:block" />
+          )}
+          <div>
+            <div className="flex items-center gap-2">
+              {isExam ? (
+                <Award className="h-5 w-5 text-primary" />
+              ) : (
+                <FileText className="h-5 w-5 text-primary" />
+              )}
+              <h1 className="text-2xl font-bold tracking-tight text-foreground">
+                {pageTitle}
+              </h1>
+            </div>
+            <p className="mt-1 text-sm text-muted-foreground">{pageSubtitle}</p>
           </div>
-          <p className="mt-1 text-sm text-muted-foreground">{pageSubtitle}</p>
         </div>
 
         {isAdmin ? (
@@ -597,7 +608,7 @@ export function ResourceManagerClient({
             return (
               <Card
                 key={item.id}
-                className="flex flex-col justify-between transition-shadow hover:shadow-md"
+                className="flex flex-col justify-between transition-colors hover:border-[#D4C7B8]"
               >
                 <CardHeader className="pb-3">
                   <div className="flex flex-wrap items-center gap-1.5">

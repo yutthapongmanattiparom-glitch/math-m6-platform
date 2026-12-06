@@ -4,6 +4,7 @@ import {
   type PracticeHistoryRow,
   type PracticeTopicOption,
 } from "@/components/student/practice-center";
+import { PracticeTimerDoodle } from "@/components/ui/math-illustrations";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 
@@ -75,13 +76,16 @@ export default async function StudentPracticePage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          โหมดซ้อมสอบ A-Level คณิตศาสตร์ ม.6
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          ฝึกทำโจทย์จับเวลาเสมือนจริง พร้อมเฉลยละเอียดทีละขั้นและบันทึกสถิติการฝึกซ้อม
-        </p>
+      <div className="flex items-center justify-between gap-4 border-b border-border/80 pb-5">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-foreground">
+            โหมดซ้อมสอบ A-Level คณิตศาสตร์ ม.6
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            ฝึกทำโจทย์จับเวลาเสมือนจริง พร้อมเฉลยละเอียดทีละขั้นและบันทึกสถิติการฝึกซ้อม
+          </p>
+        </div>
+        <PracticeTimerDoodle className="hidden h-16 w-auto shrink-0 sm:block" />
       </div>
 
       <PracticeCenter topics={topicOptions} history={historyRows} />

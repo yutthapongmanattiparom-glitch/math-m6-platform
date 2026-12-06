@@ -248,11 +248,11 @@ export function DashboardHeader({
   }, [resourcesOpen]);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-border/90 bg-background/92 backdrop-blur-md">
-      {/* Restrained SKT Rose-Sky heritage hairline */}
+    <header className="sticky top-0 z-30 border-b border-border bg-white/92 backdrop-blur-md">
+      {/* Subtle warm terracotta-brown hairline accent */}
       <div
         aria-hidden="true"
-        className="h-[2px] w-full bg-gradient-to-r from-pink-400/75 via-sky-400/80 to-primary/80"
+        className="h-[2px] w-full bg-gradient-to-r from-[#E6A073]/70 via-primary/80 to-[#8F4B22]/65"
       />
 
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6 lg:px-8">
@@ -363,7 +363,7 @@ export function DashboardHeader({
                 <div
                   role="menu"
                   aria-label="เมนูย่อยคลังเอกสาร"
-                  className="absolute left-0 top-full mt-2 w-72 origin-top-left rounded-xl border border-border bg-card p-1.5 shadow-lg ring-1 ring-black/5"
+                  className="absolute left-0 top-full mt-2 w-72 origin-top-left rounded-2xl border border-border bg-card p-1.5 shadow-[0_10px_28px_rgba(36,28,22,0.08)]"
                 >
                   {resourceSubItems.map((sub) => {
                     const SubIcon = sub.icon;

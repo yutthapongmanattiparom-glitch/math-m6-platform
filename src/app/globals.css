@@ -31,31 +31,31 @@
 }
 
 /*
- * Warm Academic Paper & Calm Cobalt System
- * Calibrated for extended mathematical reading (low-glare ivory ground + crisp >14:1 ink contrast)
- * with subtle Suankularb Wittayalai Thonburi heritage accents.
+ * Warm Minimalist Academic Paper & Terracotta-Brown System
+ * Airy ivory/white ground, delicate hairline borders, warm espresso ink (>14:1 contrast),
+ * and burnt-orange-brown accents calibrated for relaxed M.6 math study.
  */
 :root {
-  --radius: 0.625rem;
-  --background: #F7F6F1;
-  --foreground: #161E2E;
+  --radius: 0.75rem;
+  --background: #FCFBF8;
+  --foreground: #241C16;
   --card: #FFFFFF;
-  --card-foreground: #161E2E;
+  --card-foreground: #241C16;
   --popover: #FFFFFF;
-  --popover-foreground: #161E2E;
-  --primary: #1D4ED8;
+  --popover-foreground: #241C16;
+  --primary: #C2591A;
   --primary-foreground: #FFFFFF;
-  --secondary: #EFECE4;
-  --secondary-foreground: #1E293B;
-  --muted: #F1EFE8;
-  --muted-foreground: #525E70;
-  --accent: #E8EEF9;
-  --accent-foreground: #1E3A8A;
+  --secondary: #F5EFE7;
+  --secondary-foreground: #3A2D24;
+  --muted: #F7F3EC;
+  --muted-foreground: #6B5D52;
+  --accent: #FCEEE3;
+  --accent-foreground: #9A3F0D;
   --destructive: #BE123C;
   --destructive-foreground: #FFFFFF;
-  --border: #DFDCD2;
-  --input: #D5D1C5;
-  --ring: #1D4ED8;
+  --border: #EAE3D9;
+  --input: #DDD4C8;
+  --ring: #C2591A;
 }
 
 @layer base {
@@ -69,7 +69,7 @@
 
   /* Guarantee crisp, unobstructed mathematical rendering */
   .katex {
-    color: #111827;
+    color: #1F1812;
     font-size: 1.06em;
   }
 
@@ -82,10 +82,10 @@
 
 /* Subtle engineering graph-paper surface strictly for isolated math specimen boxes */
 .math-grid-surface {
-  background-color: #FCFBF8;
+  background-color: #FDFBF7;
   background-image:
-    linear-gradient(to right, rgba(29, 78, 216, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(29, 78, 216, 0.045) 1px, transparent 1px);
+    linear-gradient(to right, rgba(194, 89, 26, 0.05) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(194, 89, 26, 0.05) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 
