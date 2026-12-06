@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ArrowRight, Calendar, School, Users } from "lucide-react";
 import { CopyJoinCodeButton } from "@/components/teacher/copy-join-code-button";
 import { CreateClassroomDialog } from "@/components/teacher/create-classroom-dialog";
+import { DeleteClassroomButton } from "@/components/teacher/delete-classroom-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -22,7 +23,9 @@ interface ClassroomWithCount {
   join_code: string;
   is_archived: boolean;
   created_at: string;
+  teacher_id: string;
   studentCount: number;
+  assessmentCount: number;
 }
 
 export default async function TeacherDashboardPage() {
@@ -31,27 +34,54 @@ export default async function TeacherDashboardPage() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  const { data: classrooms } = await supabase
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("id, school_id, role")
+    .eq("id", user?.id ?? "")
+    .maybeSingle();
+
+  let classroomQuery = supabase
     .from("classrooms")
-    .select("id, name, academic_year, semester, join_code, is_archived, created_at")
-    .eq("teacher_id", user?.id ?? "")
+    .select("id, name, academic_year, semester, join_code, is_archived, created_at, teacher_id")
     .eq("is_archived", false)
     .order("created_at", { ascending: false });
 
+  if (profile?.role === "admin") {
+    classroomQuery = classroomQuery.eq("school_id", profile.school_id);
+  } else {
+    classroomQuery = classroomQuery.eq("teacher_id", user?.id ?? "");
+  }
+
+  const { data: classrooms } = await classroomQuery;
+
   const classroomIds = (classrooms ?? []).map((item) => item.id);
   const studentCountsMap = new Map<string, number>();
+  const assessmentCountsMap = new Map<string, number>();
 
   if (classroomIds.length > 0) {
-    const { data: enrollments } = await supabase
-      .from("classroom_enrollments")
-      .select("classroom_id")
-      .in("classroom_id", classroomIds)
-      .eq("status", "active");
+    const [{ data: enrollments }, { data: assessments }] = await Promise.all([
+      supabase
+        .from("classroom_enrollments")
+        .select("classroom_id")
+        .in("classroom_id", classroomIds)
+        .eq("status", "active"),
+      supabase
+        .from("assessments")
+        .select("classroom_id")
+        .in("classroom_id", classroomIds),
+    ]);
 
     for (const row of enrollments ?? []) {
       studentCountsMap.set(
         row.classroom_id,
         (studentCountsMap.get(row.classroom_id) ?? 0) + 1
+      );
+    }
+
+    for (const row of assessments ?? []) {
+      assessmentCountsMap.set(
+        row.classroom_id,
+        (assessmentCountsMap.get(row.classroom_id) ?? 0) + 1
       );
     }
   }
@@ -60,6 +90,7 @@ export default async function TeacherDashboardPage() {
     (classroom) => ({
       ...classroom,
       studentCount: studentCountsMap.get(classroom.id) ?? 0,
+      assessmentCount: assessmentCountsMap.get(classroom.id) ?? 0,
     })
   );
 
@@ -102,9 +133,20 @@ export default async function TeacherDashboardPage() {
                   <CardTitle className="text-lg leading-snug">
                     {classroom.name}
                   </CardTitle>
-                  <Badge variant="outline" className="shrink-0">
-                    ภาคเรียนที่ {classroom.semester}/{classroom.academic_year}
-                  </Badge>
+                  <div className="flex items-center gap-1">
+                    <Badge variant="outline" className="shrink-0">
+                      ภาคเรียนที่ {classroom.semester}/{classroom.academic_year}
+                    </Badge>
+                    {(profile?.role === "admin" ||
+                      classroom.teacher_id === user?.id) && (
+                      <DeleteClassroomButton
+                        classroomId={classroom.id}
+                        classroomName={classroom.name}
+                        studentCount={classroom.studentCount}
+                        assessmentCount={classroom.assessmentCount}
+                      />
+                    )}
+                  </div>
                 </div>
                 <CardDescription className="flex items-center gap-1.5">
                   <Calendar className="h-3.5 w-3.5" />

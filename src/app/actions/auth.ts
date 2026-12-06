@@ -11,7 +11,7 @@ export interface AuthActionState {
 }
 
 const DEFAULT_SCHOOL_CODE = "DEFAULT_SCHOOL";
-const DEFAULT_SCHOOL_NAME = "โรงเรียนมัธยมศึกษาตอนปลาย (ค่าเริ่มต้น)";
+const DEFAULT_SCHOOL_NAME = "โรงเรียนสวนกุหลาบวิทยาลัย ธนบุรี";
 
 function getRedirectPathByRole(role: UserRole): string {
   return role === "teacher" || role === "admin"

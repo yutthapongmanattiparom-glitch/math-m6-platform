@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { BookOpen, Calculator, GraduationCap, ShieldCheck } from "lucide-react";
+import { SchoolLogo } from "@/components/ui/school-logo";
 
 export default function HomePage() {
   return (
@@ -7,15 +8,13 @@ export default function HomePage() {
       <div className="mx-auto flex max-w-5xl flex-col px-4 py-10 sm:px-6 lg:px-8">
         <header className="flex items-center justify-between border-b border-slate-200 pb-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm">
-              <Calculator className="h-5 w-5" />
-            </div>
+            <SchoolLogo size="md" />
             <div>
               <p className="text-base font-semibold text-slate-900">
                 คณิตศาสตร์ ม.6
               </p>
               <p className="text-xs text-slate-500">
-                Math M.6 Learning &amp; Assessment Platform
+                โรงเรียนสวนกุหลาบวิทยาลัย ธนบุรี
               </p>
             </div>
           </div>

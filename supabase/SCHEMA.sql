@@ -274,6 +274,9 @@ CREATE INDEX idx_submissions_assessment ON public.submissions(assessment_id, sta
 CREATE INDEX idx_submissions_student ON public.submissions(student_id);
 CREATE INDEX idx_submission_answers_sub ON public.submission_answers(submission_id);
 CREATE INDEX idx_mistake_bank_student ON public.mistake_bank(student_id, is_resolved);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_mistake_bank_unresolved
+  ON public.mistake_bank (student_id, question_id)
+  WHERE is_resolved = false;
 CREATE INDEX idx_audit_logs_school_time ON public.audit_logs(school_id, created_at DESC);
 
 -- ============================================================================
@@ -496,8 +499,22 @@ CREATE POLICY "Users update own basic profile"
   WITH CHECK (id = auth.uid() AND role = public.auth_user_role() AND school_id = public.auth_school_id());
 
 -- --- classrooms ---
-CREATE POLICY "Teachers and admins manage school classrooms"
-  ON public.classrooms FOR ALL
+CREATE POLICY "Teachers and admins view school classrooms"
+  ON public.classrooms FOR SELECT
+  USING (
+    school_id = public.auth_school_id()
+    AND public.auth_user_role() IN ('teacher', 'admin')
+  );
+
+CREATE POLICY "Teachers and admins create school classrooms"
+  ON public.classrooms FOR INSERT
+  WITH CHECK (
+    school_id = public.auth_school_id()
+    AND public.auth_user_role() IN ('teacher', 'admin')
+  );
+
+CREATE POLICY "Teachers and admins update school classrooms"
+  ON public.classrooms FOR UPDATE
   USING (
     school_id = public.auth_school_id()
     AND public.auth_user_role() IN ('teacher', 'admin')
@@ -505,6 +522,16 @@ CREATE POLICY "Teachers and admins manage school classrooms"
   WITH CHECK (
     school_id = public.auth_school_id()
     AND public.auth_user_role() IN ('teacher', 'admin')
+  );
+
+CREATE POLICY "Admins delete any school classroom and teachers delete own"
+  ON public.classrooms FOR DELETE
+  USING (
+    school_id = public.auth_school_id()
+    AND (
+      public.auth_user_role() = 'admin'
+      OR (public.auth_user_role() = 'teacher' AND teacher_id = auth.uid())
+    )
   );
 
 CREATE POLICY "Students view enrolled classrooms"

@@ -92,6 +92,93 @@ export type LessonRow = {
   updated_at: string;
 };
 
+export type QuestionRow = {
+  id: string;
+  school_id: string | null;
+  topic_id: string;
+  author_id: string | null;
+  type: QuestionType;
+  prompt_latex: string;
+  choices_json: Json | null;
+  rubric_json: Json | null;
+  difficulty_level: number;
+  is_template: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type QuestionAnswerKeyRow = {
+  question_id: string;
+  answer_key_json: Json;
+  solution_latex: string | null;
+  grading_notes: string | null;
+  updated_at: string;
+};
+
+export type AssessmentRow = {
+  id: string;
+  classroom_id: string;
+  created_by: string;
+  title: string;
+  description: string | null;
+  mode: AssessmentMode;
+  time_limit_min: number | null;
+  open_at: string | null;
+  close_at: string | null;
+  is_published: boolean;
+  results_released: boolean;
+  config_json: Json;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AssessmentQuestionRow = {
+  assessment_id: string;
+  question_id: string;
+  max_score: number;
+  order_index: number;
+};
+
+export type SubmissionRow = {
+  id: string;
+  assessment_id: string;
+  student_id: string;
+  status: SubmissionStatus;
+  started_at: string;
+  submitted_at: string | null;
+  total_score: number | null;
+  max_possible_score: number | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type SubmissionAnswerRow = {
+  id: string;
+  submission_id: string;
+  question_id: string;
+  answer_json: Json | null;
+  image_keys_json: Json;
+  auto_score: number | null;
+  final_score: number | null;
+  rubric_scores_json: Json | null;
+  teacher_feedback: string | null;
+  graded_by: string | null;
+  graded_at: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type MistakeBankRow = {
+  id: string;
+  student_id: string;
+  question_id: string;
+  submission_answer_id: string | null;
+  error_tag: string | null;
+  is_resolved: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -320,6 +407,337 @@ export type Database = {
           {
             foreignKeyName: "lessons_author_id_fkey";
             columns: ["author_id"];
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      questions: {
+        Row: QuestionRow;
+        Insert: {
+          id?: string;
+          school_id?: string | null;
+          topic_id: string;
+          author_id?: string | null;
+          type: QuestionType;
+          prompt_latex: string;
+          choices_json?: Json | null;
+          rubric_json?: Json | null;
+          difficulty_level?: number;
+          is_template?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          school_id?: string | null;
+          topic_id?: string;
+          author_id?: string | null;
+          type?: QuestionType;
+          prompt_latex?: string;
+          choices_json?: Json | null;
+          rubric_json?: Json | null;
+          difficulty_level?: number;
+          is_template?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "questions_school_id_fkey";
+            columns: ["school_id"];
+            referencedRelation: "schools";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "questions_topic_id_fkey";
+            columns: ["topic_id"];
+            referencedRelation: "topics";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "questions_author_id_fkey";
+            columns: ["author_id"];
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      question_answer_keys: {
+        Row: QuestionAnswerKeyRow;
+        Insert: {
+          question_id: string;
+          answer_key_json: Json;
+          solution_latex?: string | null;
+          grading_notes?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          question_id?: string;
+          answer_key_json?: Json;
+          solution_latex?: string | null;
+          grading_notes?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "question_answer_keys_question_id_fkey";
+            columns: ["question_id"];
+            referencedRelation: "questions";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      assessments: {
+        Row: AssessmentRow;
+        Insert: {
+          id?: string;
+          classroom_id: string;
+          created_by: string;
+          title: string;
+          description?: string | null;
+          mode?: AssessmentMode;
+          time_limit_min?: number | null;
+          open_at?: string | null;
+          close_at?: string | null;
+          is_published?: boolean;
+          results_released?: boolean;
+          config_json?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          classroom_id?: string;
+          created_by?: string;
+          title?: string;
+          description?: string | null;
+          mode?: AssessmentMode;
+          time_limit_min?: number | null;
+          open_at?: string | null;
+          close_at?: string | null;
+          is_published?: boolean;
+          results_released?: boolean;
+          config_json?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "assessments_classroom_id_fkey";
+            columns: ["classroom_id"];
+            referencedRelation: "classrooms";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "assessments_created_by_fkey";
+            columns: ["created_by"];
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      assessment_questions: {
+        Row: AssessmentQuestionRow;
+        Insert: {
+          assessment_id: string;
+          question_id: string;
+          max_score?: number;
+          order_index?: number;
+        };
+        Update: {
+          assessment_id?: string;
+          question_id?: string;
+          max_score?: number;
+          order_index?: number;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "assessment_questions_assessment_id_fkey";
+            columns: ["assessment_id"];
+            referencedRelation: "assessments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "assessment_questions_question_id_fkey";
+            columns: ["question_id"];
+            referencedRelation: "questions";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      submissions: {
+        Row: SubmissionRow;
+        Insert: {
+          id?: string;
+          assessment_id: string;
+          student_id: string;
+          status?: SubmissionStatus;
+          started_at?: string;
+          submitted_at?: string | null;
+          total_score?: number | null;
+          max_possible_score?: number | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          assessment_id?: string;
+          student_id?: string;
+          status?: SubmissionStatus;
+          started_at?: string;
+          submitted_at?: string | null;
+          total_score?: number | null;
+          max_possible_score?: number | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "submissions_assessment_id_fkey";
+            columns: ["assessment_id"];
+            referencedRelation: "assessments";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "submissions_student_id_fkey";
+            columns: ["student_id"];
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      submission_answers: {
+        Row: SubmissionAnswerRow;
+        Insert: {
+          id?: string;
+          submission_id: string;
+          question_id: string;
+          answer_json?: Json | null;
+          image_keys_json?: Json;
+          auto_score?: number | null;
+          final_score?: number | null;
+          rubric_scores_json?: Json | null;
+          teacher_feedback?: string | null;
+          graded_by?: string | null;
+          graded_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          submission_id?: string;
+          question_id?: string;
+          answer_json?: Json | null;
+          image_keys_json?: Json;
+          auto_score?: number | null;
+          final_score?: number | null;
+          rubric_scores_json?: Json | null;
+          teacher_feedback?: string | null;
+          graded_by?: string | null;
+          graded_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "submission_answers_submission_id_fkey";
+            columns: ["submission_id"];
+            referencedRelation: "submissions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "submission_answers_question_id_fkey";
+            columns: ["question_id"];
+            referencedRelation: "questions";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      mistake_bank: {
+        Row: MistakeBankRow;
+        Insert: {
+          id?: string;
+          student_id: string;
+          question_id: string;
+          submission_answer_id?: string | null;
+          error_tag?: string | null;
+          is_resolved?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          student_id?: string;
+          question_id?: string;
+          submission_answer_id?: string | null;
+          error_tag?: string | null;
+          is_resolved?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "mistake_bank_student_id_fkey";
+            columns: ["student_id"];
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "mistake_bank_question_id_fkey";
+            columns: ["question_id"];
+            referencedRelation: "questions";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "mistake_bank_submission_answer_id_fkey";
+            columns: ["submission_answer_id"];
+            referencedRelation: "submission_answers";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      audit_logs: {
+        Row: {
+          id: string;
+          school_id: string;
+          actor_id: string | null;
+          action: string;
+          target_table: string;
+          target_id: string | null;
+          metadata_json: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          school_id: string;
+          actor_id?: string | null;
+          action: string;
+          target_table: string;
+          target_id?: string | null;
+          metadata_json?: Json;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          school_id?: string;
+          actor_id?: string | null;
+          action?: string;
+          target_table?: string;
+          target_id?: string | null;
+          metadata_json?: Json;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "audit_logs_school_id_fkey";
+            columns: ["school_id"];
+            referencedRelation: "schools";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "audit_logs_actor_id_fkey";
+            columns: ["actor_id"];
             referencedRelation: "profiles";
             referencedColumns: ["id"];
           }

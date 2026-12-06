@@ -2,6 +2,9 @@
 
 import { randomInt } from "node:crypto";
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
+import { deleteAnswerImageFromDrive } from "@/lib/storage/drive-bridge";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import {
   createClassroomSchema,
@@ -222,4 +225,107 @@ export async function joinClassroomAction(
   return {
     success: `เข้าร่วมห้องเรียนด้วยรหัส ${parsed.data.joinCode} เรียบร้อยแล้ว`,
   };
+}
+
+export async function deleteClassroomAction(
+  classroomId: string
+): Promise<{ error?: string; success?: string }> {
+  if (!z.string().uuid().safeParse(classroomId).success) {
+    return { error: "รหัสห้องเรียนไม่ถูกต้อง" };
+  }
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่" };
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("id, school_id, role")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (!profile || (profile.role !== "teacher" && profile.role !== "admin")) {
+    return { error: "เฉพาะครูหรือผู้ดูแลระบบเท่านั้นที่สามารถลบห้องเรียนได้" };
+  }
+
+  const { data: classroom } = await supabase
+    .from("classrooms")
+    .select("id, name, school_id, teacher_id")
+    .eq("id", classroomId)
+    .maybeSingle();
+
+  if (!classroom || classroom.school_id !== profile.school_id) {
+    return { error: "ไม่พบห้องเรียน หรือไม่มีสิทธิ์ลบห้องเรียนนี้" };
+  }
+
+  if (profile.role === "teacher" && classroom.teacher_id !== profile.id) {
+    return { error: "คุณสามารถลบได้เฉพาะห้องเรียนที่ตนเองสร้างเท่านั้น" };
+  }
+
+  // Best-effort cleanup of Drive images for all assessments in this classroom
+  const admin = createAdminClient();
+  const { data: assessments } = await admin
+    .from("assessments")
+    .select("id")
+    .eq("classroom_id", classroom.id);
+
+  const assessmentIds = (assessments ?? []).map((a) => a.id);
+  if (assessmentIds.length > 0) {
+    const { data: submissions } = await admin
+      .from("submissions")
+      .select("id")
+      .in("assessment_id", assessmentIds);
+
+    const subIds = (submissions ?? []).map((s) => s.id);
+    if (subIds.length > 0) {
+      const { data: answers } = await admin
+        .from("submission_answers")
+        .select("image_keys_json")
+        .in("submission_id", subIds);
+
+      for (const ans of answers ?? []) {
+        if (!Array.isArray(ans.image_keys_json)) continue;
+        for (const key of ans.image_keys_json) {
+          if (typeof key === "string" && key.length > 0) {
+            try {
+              await deleteAnswerImageFromDrive(key);
+            } catch (driveErr) {
+              console.warn(
+                "[deleteClassroomAction] Best-effort Drive delete warning:",
+                driveErr
+              );
+            }
+          }
+        }
+      }
+    }
+  }
+
+  const { error: deleteError } = await supabase
+    .from("classrooms")
+    .delete()
+    .eq("id", classroom.id);
+
+  if (deleteError) {
+    console.error("[deleteClassroomAction] Delete failed:", deleteError);
+    return { error: "ไม่สามารถลบห้องเรียนได้ กรุณาลองใหม่อีกครั้ง" };
+  }
+
+  await admin.from("audit_logs").insert({
+    school_id: profile.school_id,
+    actor_id: profile.id,
+    action: "DELETE_CLASSROOM",
+    target_table: "classrooms",
+    target_id: classroom.id,
+    metadata_json: { classroom_name: classroom.name },
+  });
+
+  revalidatePath("/teacher/dashboard");
+  revalidatePath("/teacher/assessments");
+  return { success: `ลบห้องเรียน "${classroom.name}" เรียบร้อยแล้ว` };
 }

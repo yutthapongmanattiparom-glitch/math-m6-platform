@@ -41,7 +41,7 @@ export default async function TeacherLayout({
       <DashboardHeader
         fullName={profile.full_name}
         role={profile.role}
-        schoolName={school?.name ?? "โรงเรียนมัธยมศึกษาตอนปลาย"}
+        schoolName={school?.name ?? "โรงเรียนสวนกุหลาบวิทยาลัย ธนบุรี"}
         homeHref="/teacher/dashboard"
       />
       <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Users } from "lucide-react";
 import { CopyJoinCodeButton } from "@/components/teacher/copy-join-code-button";
+import { RemoveStudentButton } from "@/components/teacher/remove-student-button";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -178,6 +179,7 @@ export default async function TeacherClassroomDetailPage({
                   <TableHead className="w-28">ชั้น/ห้อง</TableHead>
                   <TableHead>อีเมล</TableHead>
                   <TableHead className="w-36">วันที่เข้าร่วม</TableHead>
+                  <TableHead className="text-right">จัดการ</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -198,6 +200,13 @@ export default async function TeacherClassroomDetailPage({
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       {formatThaiDate(student.enrolledAt)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <RemoveStudentButton
+                        classroomId={classroom.id}
+                        studentId={student.studentId}
+                        studentName={student.fullName}
+                      />
                     </TableCell>
                   </TableRow>
                 ))}
