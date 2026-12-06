@@ -59,6 +59,39 @@ export type ClassroomEnrollmentRow = {
   enrolled_at: string;
 };
 
+export type TopicRow = {
+  id: string;
+  school_id: string | null;
+  track: MathTrack;
+  chapter_order: number;
+  title: string;
+  ipst_code: string | null;
+  created_at: string;
+};
+
+export type SkillRow = {
+  id: string;
+  topic_id: string;
+  name: string;
+  dimension: SkillDimension;
+  created_at: string;
+};
+
+export type LessonRow = {
+  id: string;
+  topic_id: string;
+  author_id: string | null;
+  title: string;
+  content_md_latex: string;
+  interactive_embed_url: string | null;
+  video_url: string | null;
+  presentation_slides_json: Json;
+  order_index: number;
+  is_published: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -188,6 +221,105 @@ export type Database = {
           {
             foreignKeyName: "classroom_enrollments_student_id_fkey";
             columns: ["student_id"];
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      topics: {
+        Row: TopicRow;
+        Insert: {
+          id?: string;
+          school_id?: string | null;
+          track: MathTrack;
+          chapter_order: number;
+          title: string;
+          ipst_code?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          school_id?: string | null;
+          track?: MathTrack;
+          chapter_order?: number;
+          title?: string;
+          ipst_code?: string | null;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "topics_school_id_fkey";
+            columns: ["school_id"];
+            referencedRelation: "schools";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      skills: {
+        Row: SkillRow;
+        Insert: {
+          id?: string;
+          topic_id: string;
+          name: string;
+          dimension: SkillDimension;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          topic_id?: string;
+          name?: string;
+          dimension?: SkillDimension;
+          created_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "skills_topic_id_fkey";
+            columns: ["topic_id"];
+            referencedRelation: "topics";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      lessons: {
+        Row: LessonRow;
+        Insert: {
+          id?: string;
+          topic_id: string;
+          author_id?: string | null;
+          title: string;
+          content_md_latex?: string;
+          interactive_embed_url?: string | null;
+          video_url?: string | null;
+          presentation_slides_json?: Json;
+          order_index?: number;
+          is_published?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          topic_id?: string;
+          author_id?: string | null;
+          title?: string;
+          content_md_latex?: string;
+          interactive_embed_url?: string | null;
+          video_url?: string | null;
+          presentation_slides_json?: Json;
+          order_index?: number;
+          is_published?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "lessons_topic_id_fkey";
+            columns: ["topic_id"];
+            referencedRelation: "topics";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "lessons_author_id_fkey";
+            columns: ["author_id"];
             referencedRelation: "profiles";
             referencedColumns: ["id"];
           }

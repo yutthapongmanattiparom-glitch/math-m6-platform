@@ -1,8 +1,12 @@
+"use client";
+
 import Link from "next/link";
-import { Calculator, LogOut } from "lucide-react";
+import { usePathname } from "next/navigation";
+import { BookOpen, Calculator, LogOut, School } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types/database";
 
 interface DashboardHeaderProps {
@@ -24,20 +28,80 @@ export function DashboardHeader({
   schoolName,
   homeHref,
 }: DashboardHeaderProps) {
+  const pathname = usePathname();
+  const isTeacherOrAdmin = role === "teacher" || role === "admin";
+
+  const navItems = isTeacherOrAdmin
+    ? [
+        {
+          href: "/teacher/dashboard",
+          label: "ห้องเรียน",
+          icon: School,
+          active:
+            pathname.startsWith("/teacher/dashboard") ||
+            pathname.startsWith("/teacher/classrooms"),
+        },
+        {
+          href: "/teacher/lessons",
+          label: "บทเรียน",
+          icon: BookOpen,
+          active: pathname.startsWith("/teacher/lessons"),
+        },
+      ]
+    : [
+        {
+          href: "/student/dashboard",
+          label: "ห้องเรียน",
+          icon: School,
+          active: pathname.startsWith("/student/dashboard"),
+        },
+        {
+          href: "/student/lessons",
+          label: "บทเรียน",
+          icon: BookOpen,
+          active: pathname.startsWith("/student/lessons"),
+        },
+      ];
+
   return (
     <header className="sticky top-0 z-30 border-b bg-background/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6 lg:px-8">
-        <Link href={homeHref} className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-            <Calculator className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-foreground sm:text-base">
-              คณิตศาสตร์ ม.6
-            </p>
-            <p className="text-xs text-muted-foreground">{schoolName}</p>
-          </div>
-        </Link>
+        <div className="flex items-center gap-6">
+          <Link href={homeHref} className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+              <Calculator className="h-5 w-5" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-foreground sm:text-base">
+                คณิตศาสตร์ ม.6
+              </p>
+              <p className="hidden text-xs text-muted-foreground sm:block">
+                {schoolName}
+              </p>
+            </div>
+          </Link>
+
+          <nav aria-label="เมนูหลัก" className="flex items-center gap-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  className={cn(
+                    "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
+                    item.active
+                      ? "bg-primary/10 text-primary"
+                      : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                  )}
+                >
+                  <Icon className="h-4 w-4" />
+                  <span>{item.label}</span>
+                </Link>
+              );
+            })}
+          </nav>
+        </div>
 
         <div className="flex items-center gap-3">
           <div className="hidden text-right sm:block">
@@ -49,7 +113,7 @@ export function DashboardHeader({
           <form action={logoutAction}>
             <Button type="submit" variant="outline" size="sm">
               <LogOut className="h-4 w-4" />
-              <span>ออกจากระบบ</span>
+              <span className="hidden sm:inline">ออกจากระบบ</span>
             </Button>
           </form>
         </div>
