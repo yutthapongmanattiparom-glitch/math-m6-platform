@@ -67,6 +67,69 @@ function extractJsonObject(rawText: string): string {
   return trimmed;
 }
 
+/**
+ * Strip LaTeX math delimiters ($...$, $$...$$, \(...\), \[...\]) and convert
+ * common LaTeX commands to clean readable plain text for the teacher's feedback textarea.
+ */
+function formatPlainTextFeedback(raw: string): string {
+  let text = raw.trim();
+  if (!text) return "";
+
+  // Remove display/inline math delimiters while preserving inner content
+  text = text.replace(/\$\$([\s\S]*?)\$\$/g, "$1");
+  text = text.replace(/\$([^$\n]+?)\$/g, "$1");
+  text = text.replace(/\\\[([\s\S]*?)\\\]/g, "$1");
+  text = text.replace(/\\\(([\s\S]*?)\\\)/g, "$1");
+
+  // Convert common LaTeX commands to readable plain text / Unicode
+  text = text.replace(/\\(?:d|t)?frac\{([^{}]+)\}\{([^{}]+)\}/g, "($1)/($2)");
+  text = text.replace(/\\sqrt\{([^{}]+)\}/g, "√($1)");
+  text = text.replace(/\\(?:text|mathrm|mathbf|mathit|operatorname)\{([^{}]+)\}/g, "$1");
+  text = text.replace(/\\left\s*/g, "");
+  text = text.replace(/\\right\s*/g, "");
+
+  const symbolMap: Array<[RegExp, string]> = [
+    [/\\times\b/g, "×"],
+    [/\\cdot\b/g, "·"],
+    [/\\div\b/g, "÷"],
+    [/\\pm\b/g, "±"],
+    [/\\leq?\b/g, "≤"],
+    [/\\geq?\b/g, "≥"],
+    [/\\neq?\b/g, "≠"],
+    [/\\approx\b/g, "≈"],
+    [/\\infty\b/g, "∞"],
+    [/\\pi\b/g, "π"],
+    [/\\theta\b/g, "θ"],
+    [/\\alpha\b/g, "α"],
+    [/\\beta\b/g, "β"],
+    [/\\Delta\b/g, "Δ"],
+    [/\\sum\b/g, "Σ"],
+    [/\\int\b/g, "∫"],
+    [/\\(?:to|rightarrow)\b/g, "→"],
+    [/\\Rightarrow\b/g, "⇒"],
+    [/\\in\b/g, "∈"],
+    [/\\subset\b/g, "⊂"],
+    [/\\cup\b/g, "∪"],
+    [/\\cap\b/g, "∩"],
+    [/\\quad\b/g, " "],
+    [/\\[,;:!]/g, " "],
+  ];
+
+  for (const [pattern, replacement] of symbolMap) {
+    text = text.replace(pattern, replacement);
+  }
+
+  // Simplify single-token exponents/subscripts like x^{2} -> x^2
+  text = text.replace(/\^\{([A-Za-z0-9+-]+)\}/g, "^$1");
+  text = text.replace(/_\{([A-Za-z0-9+-]+)\}/g, "_$1");
+
+  // Remove any leftover stray $ signs and collapse extra spaces (preserve newlines)
+  text = text.replace(/\$/g, "");
+  text = text.replace(/[ \t]{2,}/g, " ").replace(/ *\n */g, "\n").trim();
+
+  return text;
+}
+
 export async function analyzeSubjectiveAnswerWithGemini(params: {
   promptLatex: string;
   solutionLatex: string | null;
@@ -103,9 +166,10 @@ export async function analyzeSubjectiveAnswerWithGemini(params: {
     "หน้าที่ของคุณคืออ่านลายมือจากรูปภาพ (และ/หรือข้อความที่นักเรียนพิมพ์) เทียบกับโจทย์ เฉลย และเกณฑ์ Rubric แล้วส่งผลวิเคราะห์เป็น JSON ตามโครงสร้างที่กำหนดเท่านั้น",
     "กฎสำคัญ:",
     "1. ใช้ภาษาไทยสุภาพ กระชับ ชี้ให้ชัดเจนว่านักเรียนทำบรรทัดใดถูกต้องและผิดพลาดตรงขั้นตอนใด",
-    "2. เขียนสัญลักษณ์คณิตศาสตร์ทั้งหมดด้วย KaTeX/LaTeX ภายใน $...$ เท่านั้น",
-    "3. หากรูปภาพเบลอ อ่านไม่ออก กลับหัว หรือไม่ใช่ภาพวิธีทำคณิตศาสตร์ ให้ตั้ง confidence เป็น 'low' และระบุคำเตือนชัดเจนใน warning",
-    "4. ตอบกลับเป็น JSON object เดียวที่มีฟิลด์ต่อไปนี้เท่านั้น:",
+    "2. สำหรับฟิลด์ transcribed_work และ rubric_scores[].reason ให้เขียนสัญลักษณ์คณิตศาสตร์ด้วย KaTeX/LaTeX ภายใน $...$ เพื่อแสดงผลสมการที่สวยงาม",
+    "3. สำหรับฟิลด์ suggested_feedback (ความเห็นถึงนักเรียนที่จะนำไปแสดงในกล่องข้อความธรรมดา) ให้เขียนเป็นภาษาไทยที่อ่านง่าย ชัดเจน และห้ามครอบนิพจน์คณิตศาสตร์ด้วยเครื่องหมาย $ หรือ $$ หรือคำสั่ง LaTeX (ให้เขียนแบบข้อความธรรมดา เช่น f'(x) = 3x^2 - 6x - 9 หรือ x = -1, 3)",
+    "4. หากรูปภาพเบลอ อ่านไม่ออก กลับหัว หรือไม่ใช่ภาพวิธีทำคณิตศาสตร์ ให้ตั้ง confidence เป็น 'low' และระบุคำเตือนชัดเจนใน warning",
+    "5. ตอบกลับเป็น JSON object เดียวที่มีฟิลด์ต่อไปนี้เท่านั้น:",
     '   { "transcribed_work": string, "rubric_scores": [{ "criterion_id": string, "label": string, "suggested_score": number, "max_score": number, "reason": string }], "suggested_total_score": number, "suggested_feedback": string, "confidence": "high" | "medium" | "low", "warning": string | null }',
   ].join("\n");
 
@@ -292,13 +356,15 @@ export async function analyzeSubjectiveAnswerWithGemini(params: {
     }
   }
 
+  const cleanedFeedback = formatPlainTextFeedback(parsedRaw.suggested_feedback);
+
   return {
     transcribed_work:
       parsedRaw.transcribed_work.trim() || "ไม่สามารถถอดความวิธีทำได้",
     rubric_scores: normalizedRubricScores,
     suggested_total_score: suggestedTotal,
     suggested_feedback:
-      parsedRaw.suggested_feedback.trim() ||
+      cleanedFeedback ||
       "กรุณาตรวจสอบรายละเอียดวิธีทำและคะแนนเพิ่มเติม",
     confidence: parsedRaw.confidence,
     warning: warnings.length > 0 ? warnings.join(" • ") : null,

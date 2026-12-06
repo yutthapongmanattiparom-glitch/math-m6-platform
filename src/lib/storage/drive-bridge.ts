@@ -2,6 +2,31 @@ import "server-only";
 
 const BRIDGE_TIMEOUT_MS = 25_000;
 
+export class DriveBridgeError extends Error {
+  readonly source = "drive_bridge" as const;
+  readonly bridgeError?: string;
+  readonly httpStatus?: number;
+  readonly sentMimeType?: string;
+  readonly sentFileName?: string;
+
+  constructor(
+    message: string,
+    options?: {
+      bridgeError?: string;
+      httpStatus?: number;
+      sentMimeType?: string;
+      sentFileName?: string;
+    }
+  ) {
+    super(message);
+    this.name = "DriveBridgeError";
+    this.bridgeError = options?.bridgeError;
+    this.httpStatus = options?.httpStatus;
+    this.sentMimeType = options?.sentMimeType;
+    this.sentFileName = options?.sentFileName;
+  }
+}
+
 interface DriveBridgeResponse {
   ok?: boolean;
   success?: boolean;
@@ -31,6 +56,10 @@ async function callDriveBridge(
   payload: Record<string, unknown>
 ): Promise<DriveBridgeResponse> {
   const { url, secret } = getBridgeConfig();
+  const sentMimeType =
+    typeof payload.mimeType === "string" ? payload.mimeType : undefined;
+  const sentFileName =
+    typeof payload.fileName === "string" ? payload.fileName : undefined;
 
   let response: Response;
   try {
@@ -49,8 +78,9 @@ async function callDriveBridge(
     });
   } catch (err) {
     console.error("[drive-bridge] Network or timeout error:", err);
-    throw new Error(
-      "ไม่สามารถเชื่อมต่อ Google Drive โรงเรียนได้ในขณะนี้ (หมดเวลาหรือเครือข่ายขัดข้อง)"
+    throw new DriveBridgeError(
+      "ไม่สามารถเชื่อมต่อ Google Drive โรงเรียนได้ในขณะนี้ (หมดเวลาหรือเครือข่ายขัดข้อง)",
+      { sentMimeType, sentFileName }
     );
   }
 
@@ -62,8 +92,15 @@ async function callDriveBridge(
       `[drive-bridge] HTTP ${response.status} (${contentType}):`,
       rawText.slice(0, 500)
     );
-    throw new Error(
-      `Google Drive Bridge ตอบกลับผิดพลาด (HTTP ${response.status})`
+    const snippet = rawText.trim().slice(0, 200);
+    throw new DriveBridgeError(
+      `Google Drive Bridge ตอบกลับผิดพลาด (HTTP ${response.status})${snippet ? `: ${snippet}` : ""}`,
+      {
+        httpStatus: response.status,
+        bridgeError: snippet || undefined,
+        sentMimeType,
+        sentFileName,
+      }
     );
   }
 
@@ -75,8 +112,9 @@ async function callDriveBridge(
       "[drive-bridge] Received HTML instead of JSON (check Apps Script deployment/permissions):",
       rawText.slice(0, 500)
     );
-    throw new Error(
-      "Google Apps Script ส่งหน้าเว็บ HTML กลับมาแทนข้อมูล JSON กรุณาตรวจสอบสิทธิ์การเผยแพร่ Web App"
+    throw new DriveBridgeError(
+      "Google Apps Script ส่งหน้าเว็บ HTML กลับมาแทนข้อมูล JSON กรุณาตรวจสอบสิทธิ์การเผยแพร่ Web App (Execute as: Me, Who has access: Anyone)",
+      { sentMimeType, sentFileName }
     );
   }
 
@@ -89,15 +127,27 @@ async function callDriveBridge(
       parseErr,
       rawText.slice(0, 500)
     );
-    throw new Error(
-      "ข้อมูลตอบกลับจาก Google Drive Bridge ไม่ใช่รูปแบบ JSON ที่ถูกต้อง"
+    throw new DriveBridgeError(
+      "ข้อมูลตอบกลับจาก Google Drive Bridge ไม่ใช่รูปแบบ JSON ที่ถูกต้อง",
+      { sentMimeType, sentFileName }
     );
   }
 
   if (parsed.ok === false || parsed.success === false || parsed.error) {
     console.error("[drive-bridge] Bridge returned error:", parsed);
-    throw new Error(
-      parsed.error ?? parsed.message ?? "Google Drive Bridge ดำเนินการไม่สำเร็จ"
+    const rawBridgeError =
+      parsed.error ?? parsed.message ?? "Google Drive Bridge ดำเนินการไม่สำเร็จ";
+    const metaParts: string[] = [];
+    if (sentMimeType) metaParts.push(`mimeType ที่ส่งไป: ${sentMimeType}`);
+    if (sentFileName) metaParts.push(`ไฟล์: ${sentFileName}`);
+    const metaSuffix = metaParts.length > 0 ? ` (${metaParts.join(", ")})` : "";
+    throw new DriveBridgeError(
+      `Google Drive Bridge แจ้งข้อผิดพลาด: ${rawBridgeError}${metaSuffix}`,
+      {
+        bridgeError: rawBridgeError,
+        sentMimeType,
+        sentFileName,
+      }
     );
   }
 
@@ -130,6 +180,35 @@ export async function uploadAnswerImageToDrive(params: {
 
   if (!result.fileId || typeof result.fileId !== "string") {
     console.error("[drive-bridge] Missing fileId in upload response:", result);
+    throw new Error("Google Drive Bridge ไม่ได้ส่งรหัสไฟล์ (fileId) กลับมา");
+  }
+
+  return { fileId: result.fileId };
+}
+
+export async function uploadLearningResourceToDrive(params: {
+  fileName: string;
+  subfolder?: string;
+  mimeType: string;
+  base64Data: string;
+  schoolId: string;
+  category: "study_material" | "enrichment_exam";
+}): Promise<{ fileId: string }> {
+  const result = await callDriveBridge({
+    action: "upload",
+    fileName: params.fileName,
+    ...(params.subfolder ? { subfolder: params.subfolder } : {}),
+    mimeType: params.mimeType,
+    base64: params.base64Data,
+    metadata: {
+      schoolId: params.schoolId,
+      category: params.category,
+      kind: "learning_resource",
+    },
+  });
+
+  if (!result.fileId || typeof result.fileId !== "string") {
+    console.error("[drive-bridge] Missing fileId in resource upload response:", result);
     throw new Error("Google Drive Bridge ไม่ได้ส่งรหัสไฟล์ (fileId) กลับมา");
   }
 

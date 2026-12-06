@@ -5,6 +5,14 @@ export type QuestionType = "mcq" | "short" | "subjective";
 export type AssessmentMode = "diagnostic" | "practice" | "exam";
 export type SubmissionStatus = "in_progress" | "submitted" | "ai_graded" | "verified";
 export type EnrollmentStatus = "active" | "dropped";
+export type LearningResourceCategory = "study_material" | "enrichment_exam";
+export type ResourceFileSourceType = "link" | "drive_upload";
+export type ResourceVisibilityScope = "all_school" | "selected_classrooms";
+
+export type LearningResourceRow =
+  Database["public"]["Tables"]["learning_resources"]["Row"];
+export type LearningResourceClassroomRow =
+  Database["public"]["Tables"]["learning_resource_classrooms"]["Row"];
 
 export type Json =
   | string
@@ -812,6 +820,137 @@ export type Database = {
             foreignKeyName: "practice_sessions_student_id_fkey";
             columns: ["student_id"];
             referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      learning_resources: {
+        Row: {
+          id: string;
+          school_id: string;
+          created_by: string;
+          category: "study_material" | "enrichment_exam";
+          title: string;
+          description: string | null;
+          topic_id: string | null;
+          source_tag: string | null;
+          file_source_type: "link" | "drive_upload";
+          file_url: string | null;
+          drive_file_id: string | null;
+          file_name: string | null;
+          file_mime_type: string | null;
+          file_size_bytes: number | null;
+          has_solution: boolean;
+          show_solution: boolean;
+          solution_source_type: "link" | "drive_upload" | null;
+          solution_url: string | null;
+          solution_drive_file_id: string | null;
+          solution_file_name: string | null;
+          solution_mime_type: string | null;
+          visibility_scope: "all_school" | "selected_classrooms";
+          is_published: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          school_id: string;
+          created_by: string;
+          category: "study_material" | "enrichment_exam";
+          title: string;
+          description?: string | null;
+          topic_id?: string | null;
+          source_tag?: string | null;
+          file_source_type: "link" | "drive_upload";
+          file_url?: string | null;
+          drive_file_id?: string | null;
+          file_name?: string | null;
+          file_mime_type?: string | null;
+          file_size_bytes?: number | null;
+          has_solution?: boolean;
+          show_solution?: boolean;
+          solution_source_type?: "link" | "drive_upload" | null;
+          solution_url?: string | null;
+          solution_drive_file_id?: string | null;
+          solution_file_name?: string | null;
+          solution_mime_type?: string | null;
+          visibility_scope?: "all_school" | "selected_classrooms";
+          is_published?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          school_id?: string;
+          created_by?: string;
+          category?: "study_material" | "enrichment_exam";
+          title?: string;
+          description?: string | null;
+          topic_id?: string | null;
+          source_tag?: string | null;
+          file_source_type?: "link" | "drive_upload";
+          file_url?: string | null;
+          drive_file_id?: string | null;
+          file_name?: string | null;
+          file_mime_type?: string | null;
+          file_size_bytes?: number | null;
+          has_solution?: boolean;
+          show_solution?: boolean;
+          solution_source_type?: "link" | "drive_upload" | null;
+          solution_url?: string | null;
+          solution_drive_file_id?: string | null;
+          solution_file_name?: string | null;
+          solution_mime_type?: string | null;
+          visibility_scope?: "all_school" | "selected_classrooms";
+          is_published?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "learning_resources_school_id_fkey";
+            columns: ["school_id"];
+            referencedRelation: "schools";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "learning_resources_created_by_fkey";
+            columns: ["created_by"];
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "learning_resources_topic_id_fkey";
+            columns: ["topic_id"];
+            referencedRelation: "topics";
+            referencedColumns: ["id"];
+          }
+        ];
+      };
+      learning_resource_classrooms: {
+        Row: {
+          resource_id: string;
+          classroom_id: string;
+        };
+        Insert: {
+          resource_id: string;
+          classroom_id: string;
+        };
+        Update: {
+          resource_id?: string;
+          classroom_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "learning_resource_classrooms_resource_id_fkey";
+            columns: ["resource_id"];
+            referencedRelation: "learning_resources";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "learning_resource_classrooms_classroom_id_fkey";
+            columns: ["classroom_id"];
+            referencedRelation: "classrooms";
             referencedColumns: ["id"];
           }
         ];

@@ -4,10 +4,14 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Award,
   BarChart3,
   BookOpen,
+  ChevronDown,
   ClipboardList,
   FileQuestion,
+  FileText,
+  FolderOpen,
   GraduationCap,
   LogOut,
   Menu,
@@ -49,6 +53,48 @@ export function DashboardHeader({
   const pathname = usePathname();
   const isTeacherOrAdmin = role === "teacher" || role === "admin";
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [resourcesOpen, setResourcesOpen] = useState(false);
+  const resourcesMenuRef = useRef<HTMLDivElement | null>(null);
+
+  const resourceSubItems = useMemo(
+    () =>
+      isTeacherOrAdmin
+        ? [
+            {
+              href: "/teacher/materials",
+              label: "เอกสารประกอบการเรียน",
+              description: "ชีทสรุป สไลด์ และแบบฝึกหัด",
+              icon: FileText,
+              active: pathname.startsWith("/teacher/materials"),
+            },
+            {
+              href: "/teacher/enrichment-exams",
+              label: "ข้อสอบเพิ่มประสบการณ์",
+              description: "ข้อสอบแข่งขัน A-Level / สอวน. พร้อมเฉลย",
+              icon: Award,
+              active: pathname.startsWith("/teacher/enrichment-exams"),
+            },
+          ]
+        : [
+            {
+              href: "/student/materials",
+              label: "เอกสารประกอบการเรียน",
+              description: "ชีทสรุปและเอกสารประกอบการเรียน",
+              icon: FileText,
+              active: pathname.startsWith("/student/materials"),
+            },
+            {
+              href: "/student/enrichment-exams",
+              label: "ข้อสอบเพิ่มประสบการณ์",
+              description: "คลังข้อสอบเสริมทักษะและเฉลย",
+              icon: Award,
+              active: pathname.startsWith("/student/enrichment-exams"),
+            },
+          ],
+    [isTeacherOrAdmin, pathname]
+  );
+
+  const isResourcesActive = resourceSubItems.some((sub) => sub.active);
 
   const navItems = useMemo(
     () =>
@@ -141,7 +187,7 @@ export function DashboardHeader({
 
   // Sliding segmented-control active pill for desktop nav
   const navRef = useRef<HTMLElement | null>(null);
-  const itemRefs = useRef<Record<string, HTMLAnchorElement | null>>({});
+  const itemRefs = useRef<Record<string, HTMLElement | null>>({});
   const [indicator, setIndicator] = useState<{
     left: number;
     width: number;
@@ -149,8 +195,10 @@ export function DashboardHeader({
   }>({ left: 0, width: 0, visible: false });
 
   const updateIndicator = useCallback(() => {
-    const activeItem = navItems.find((item) => item.active);
-    const el = activeItem ? itemRefs.current[activeItem.href] : null;
+    const activeKey = isResourcesActive
+      ? "__resources__"
+      : navItems.find((item) => item.active)?.href ?? null;
+    const el = activeKey ? itemRefs.current[activeKey] : null;
     if (!el || !navRef.current) {
       setIndicator((prev) => ({ ...prev, visible: false }));
       return;
@@ -160,7 +208,7 @@ export function DashboardHeader({
       width: el.offsetWidth,
       visible: true,
     });
-  }, [navItems]);
+  }, [isResourcesActive, navItems]);
 
   useEffect(() => {
     updateIndicator();
@@ -170,7 +218,34 @@ export function DashboardHeader({
 
   useEffect(() => {
     setMobileOpen(false);
+    setResourcesOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    if (!resourcesOpen) return;
+
+    function handleClickOutside(event: MouseEvent) {
+      if (
+        resourcesMenuRef.current &&
+        !resourcesMenuRef.current.contains(event.target as Node)
+      ) {
+        setResourcesOpen(false);
+      }
+    }
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setResourcesOpen(false);
+      }
+    }
+
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [resourcesOpen]);
 
   return (
     <header className="sticky top-0 z-30 border-b border-border/90 bg-background/92 backdrop-blur-md">
@@ -180,8 +255,8 @@ export function DashboardHeader({
         className="h-[2px] w-full bg-gradient-to-r from-pink-400/75 via-sky-400/80 to-primary/80"
       />
 
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-5">
+      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6 lg:px-8">
+        <div className="flex items-center gap-4">
           <Link
             href={homeHref}
             className="group flex items-center gap-3 rounded-lg py-0.5 transition-opacity hover:opacity-90"
@@ -226,7 +301,7 @@ export function DashboardHeader({
                   }}
                   href={item.href}
                   className={cn(
-                    "group relative z-10 inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition-colors duration-150 active:scale-[0.98]",
+                    "group relative z-10 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm transition-colors duration-150 active:scale-[0.98]",
                     item.active
                       ? "font-semibold text-foreground"
                       : "font-medium text-muted-foreground hover:text-foreground"
@@ -249,6 +324,86 @@ export function DashboardHeader({
                 </Link>
               );
             })}
+
+            {/* Learning Resources Dropdown */}
+            <div ref={resourcesMenuRef} className="relative z-20">
+              <button
+                ref={(el) => {
+                  itemRefs.current["__resources__"] = el;
+                }}
+                type="button"
+                aria-haspopup="menu"
+                aria-expanded={resourcesOpen}
+                onClick={() => setResourcesOpen((prev) => !prev)}
+                className={cn(
+                  "group relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm transition-colors duration-150 active:scale-[0.98]",
+                  isResourcesActive
+                    ? "font-semibold text-foreground"
+                    : "font-medium text-muted-foreground hover:text-foreground"
+                )}
+              >
+                <FolderOpen
+                  className={cn(
+                    "h-4 w-4 transition-colors duration-150",
+                    isResourcesActive
+                      ? "text-primary"
+                      : "text-muted-foreground group-hover:text-foreground"
+                  )}
+                />
+                <span>คลังเอกสาร</span>
+                <ChevronDown
+                  className={cn(
+                    "h-3.5 w-3.5 transition-transform duration-150",
+                    resourcesOpen ? "rotate-180" : ""
+                  )}
+                />
+              </button>
+
+              {resourcesOpen ? (
+                <div
+                  role="menu"
+                  aria-label="เมนูย่อยคลังเอกสาร"
+                  className="absolute left-0 top-full mt-2 w-72 origin-top-left rounded-xl border border-border bg-card p-1.5 shadow-lg ring-1 ring-black/5"
+                >
+                  {resourceSubItems.map((sub) => {
+                    const SubIcon = sub.icon;
+                    return (
+                      <Link
+                        key={sub.href}
+                        href={sub.href}
+                        role="menuitem"
+                        onClick={() => setResourcesOpen(false)}
+                        className={cn(
+                          "flex items-start gap-2.5 rounded-lg px-3 py-2.5 transition-colors",
+                          sub.active
+                            ? "bg-accent text-accent-foreground"
+                            : "text-foreground hover:bg-secondary/75"
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border",
+                            sub.active
+                              ? "border-primary/25 bg-primary/10 text-primary"
+                              : "border-border/80 bg-background text-muted-foreground"
+                          )}
+                        >
+                          <SubIcon className="h-4 w-4" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block text-sm font-semibold leading-snug">
+                            {sub.label}
+                          </span>
+                          <span className="mt-0.5 block text-xs text-muted-foreground">
+                            {sub.description}
+                          </span>
+                        </span>
+                      </Link>
+                    );
+                  })}
+                </div>
+              ) : null}
+            </div>
           </nav>
         </div>
 
@@ -323,6 +478,33 @@ export function DashboardHeader({
                 </Link>
               );
             })}
+
+            <div className="mt-1.5 border-t border-border/70 pt-2">
+              <p className="flex items-center gap-2 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <FolderOpen className="h-3.5 w-3.5 text-primary" />
+                คลังเอกสาร
+              </p>
+              <div className="mt-1 grid gap-1">
+                {resourceSubItems.map((sub) => {
+                  const SubIcon = sub.icon;
+                  return (
+                    <Link
+                      key={sub.href}
+                      href={sub.href}
+                      className={cn(
+                        "flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                        sub.active
+                          ? "bg-accent font-semibold text-accent-foreground"
+                          : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
+                      )}
+                    >
+                      <SubIcon className="h-4 w-4 text-primary" />
+                      <span>{sub.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
           </nav>
 
           <form
