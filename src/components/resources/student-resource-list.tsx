@@ -184,7 +184,7 @@ export function StudentResourceList({
           {filtered.map((item) => (
             <Card
               key={item.id}
-              className="flex flex-col justify-between transition-colors hover:border-[#D4C7B8]"
+              className="flex flex-col justify-between transition-colors hover:border-primary/40"
             >
               <CardHeader className="pb-3">
                 <div className="flex flex-wrap items-center gap-1.5">
@@ -194,16 +194,16 @@ export function StudentResourceList({
                   {item.sourceTag ? (
                     <Badge variant="outline">{item.sourceTag}</Badge>
                   ) : null}
-                  <span className="ml-auto text-xs text-muted-foreground">
+                  <span className="ml-auto text-[13px] text-muted-foreground">
                     {formatThaiDate(item.createdAt)}
                   </span>
                 </div>
 
-                <CardTitle className="mt-2 text-base leading-snug">
+                <CardTitle className="mt-2 text-[17px] leading-snug">
                   {item.title}
                 </CardTitle>
                 {item.description ? (
-                  <CardDescription className="line-clamp-3 text-sm">
+                  <CardDescription className="line-clamp-3 text-sm leading-relaxed">
                     {item.description}
                   </CardDescription>
                 ) : null}

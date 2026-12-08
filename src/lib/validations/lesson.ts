@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { graphEmbedItemSchema } from "@/lib/math/graph-embed";
+import { lessonAttachmentItemSchema } from "@/lib/lessons/lesson-attachments";
 import { validateAndNormalizeEmbedUrl } from "@/lib/security/embed-url";
 
 export const createTopicSchema = z.object({
@@ -46,28 +46,43 @@ function optionalEmbedUrlSchema(label: string) {
     });
 }
 
-export const lessonSchema = z.object({
-  topicId: z.string().uuid("กรุณาเลือกหัวข้อบทเรียน"),
-  title: z
-    .string()
-    .trim()
-    .min(2, "กรุณาระบุชื่อเรื่องย่อย (อย่างน้อย 2 ตัวอักษร)")
-    .max(200, "ชื่อเรื่องย่อยต้องไม่เกิน 200 ตัวอักษร"),
-  contentMdLatex: z
-    .string()
-    .trim()
-    .min(1, "กรุณากรอกเนื้อหาบทเรียน"),
-  interactiveEmbedUrl: optionalEmbedUrlSchema("สื่อ Interactive"),
-  interactiveEmbeds: z.array(graphEmbedItemSchema).max(10).default([]),
-  videoUrl: optionalEmbedUrlSchema("ลิงก์วิดีโอ"),
-  orderIndex: z.coerce
-    .number()
-    .int("ลำดับเรื่องต้องเป็นจำนวนเต็ม")
-    .min(0, "ลำดับเรื่องต้องไม่ติดลบ")
-    .max(999, "ลำดับเรื่องต้องไม่เกิน 999")
-    .default(0),
-  isPublished: z.boolean().default(false),
-});
+export const lessonSchema = z
+  .object({
+    topicId: z.string().uuid("กรุณาเลือกหัวข้อบทเรียน"),
+    title: z
+      .string()
+      .trim()
+      .min(2, "กรุณาระบุชื่อเรื่องย่อย (อย่างน้อย 2 ตัวอักษร)")
+      .max(200, "ชื่อเรื่องย่อยต้องไม่เกิน 200 ตัวอักษร"),
+    contentMdLatex: z
+      .string()
+      .optional()
+      .default("")
+      .transform((val) => val.trim()),
+    lessonAttachments: z.array(lessonAttachmentItemSchema).max(15).default([]),
+    videoUrl: optionalEmbedUrlSchema("ลิงก์วิดีโอ"),
+    orderIndex: z.coerce
+      .number()
+      .int("ลำดับเรื่องต้องเป็นจำนวนเต็ม")
+      .min(0, "ลำดับเรื่องต้องไม่ติดลบ")
+      .max(999, "ลำดับเรื่องต้องไม่เกิน 999")
+      .default(0),
+    isPublished: z.boolean().default(false),
+  })
+  .superRefine((data, ctx) => {
+    if (
+      data.lessonAttachments.length === 0 &&
+      !data.contentMdLatex &&
+      !data.videoUrl
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message:
+          "กรุณาแนบไฟล์ PDF / PowerPoint / ลิงก์เนื้อหาอย่างน้อย 1 รายการ หรือกรอกคำอธิบายบทเรียน",
+        path: ["lessonAttachments"],
+      });
+    }
+  });
 
 export type CreateTopicInput = z.infer<typeof createTopicSchema>;
 export type LessonInput = z.infer<typeof lessonSchema>;

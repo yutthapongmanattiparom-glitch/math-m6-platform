@@ -215,6 +215,34 @@ export async function uploadLearningResourceToDrive(params: {
   return { fileId: result.fileId };
 }
 
+export async function uploadLessonAssetToDrive(params: {
+  fileName: string;
+  subfolder?: string;
+  mimeType: string;
+  base64Data: string;
+  schoolId: string;
+  kind: "image" | "attachment";
+}): Promise<{ fileId: string }> {
+  const result = await callDriveBridge({
+    action: "upload",
+    fileName: params.fileName,
+    ...(params.subfolder ? { subfolder: params.subfolder } : {}),
+    mimeType: params.mimeType,
+    base64: params.base64Data,
+    metadata: {
+      schoolId: params.schoolId,
+      kind: `lesson_${params.kind}`,
+    },
+  });
+
+  if (!result.fileId || typeof result.fileId !== "string") {
+    console.error("[drive-bridge] Missing fileId in lesson asset upload response:", result);
+    throw new Error("Google Drive Bridge ไม่ได้ส่งรหัสไฟล์ (fileId) กลับมา");
+  }
+
+  return { fileId: result.fileId };
+}
+
 export async function downloadAnswerImageFromDrive(fileId: string): Promise<{
   bytes: Buffer;
   mimeType: string;

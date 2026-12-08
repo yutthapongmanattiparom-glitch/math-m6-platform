@@ -122,7 +122,7 @@ export async function createTopicAction(
   };
 }
 
-function parseInteractiveEmbedsField(raw: FormDataEntryValue | null): unknown[] {
+function parseLessonAttachmentsField(raw: FormDataEntryValue | null): unknown[] {
   if (typeof raw !== "string" || !raw.trim()) return [];
   try {
     const parsed = JSON.parse(raw);
@@ -145,9 +145,9 @@ export async function createLessonAction(
     topicId: formData.get("topicId"),
     title: formData.get("title"),
     contentMdLatex: formData.get("contentMdLatex"),
-    interactiveEmbedUrl: formData.get("interactiveEmbedUrl"),
-    interactiveEmbeds: parseInteractiveEmbedsField(
-      formData.get("interactiveEmbedsJson")
+    lessonAttachments: parseLessonAttachmentsField(
+      formData.get("lessonAttachmentsJson") ??
+        formData.get("interactiveEmbedsJson")
     ),
     videoUrl: formData.get("videoUrl"),
     orderIndex: formData.get("orderIndex") ?? 0,
@@ -164,8 +164,7 @@ export async function createLessonAction(
     topicId,
     title,
     contentMdLatex,
-    interactiveEmbedUrl,
-    interactiveEmbeds,
+    lessonAttachments,
     videoUrl,
     orderIndex,
     isPublished,
@@ -178,9 +177,8 @@ export async function createLessonAction(
       author_id: auth.profile.id,
       title,
       content_md_latex: contentMdLatex,
-      interactive_embed_url:
-        interactiveEmbedUrl ?? interactiveEmbeds[0]?.url ?? null,
-      interactive_embeds_json: interactiveEmbeds as unknown as Json,
+      interactive_embed_url: null,
+      interactive_embeds_json: lessonAttachments as unknown as Json,
       video_url: videoUrl,
       order_index: orderIndex,
       is_published: isPublished,
@@ -222,9 +220,9 @@ export async function updateLessonAction(
     topicId: formData.get("topicId"),
     title: formData.get("title"),
     contentMdLatex: formData.get("contentMdLatex"),
-    interactiveEmbedUrl: formData.get("interactiveEmbedUrl"),
-    interactiveEmbeds: parseInteractiveEmbedsField(
-      formData.get("interactiveEmbedsJson")
+    lessonAttachments: parseLessonAttachmentsField(
+      formData.get("lessonAttachmentsJson") ??
+        formData.get("interactiveEmbedsJson")
     ),
     videoUrl: formData.get("videoUrl"),
     orderIndex: formData.get("orderIndex") ?? 0,
@@ -241,8 +239,7 @@ export async function updateLessonAction(
     topicId,
     title,
     contentMdLatex,
-    interactiveEmbedUrl,
-    interactiveEmbeds,
+    lessonAttachments,
     videoUrl,
     orderIndex,
     isPublished,
@@ -254,9 +251,8 @@ export async function updateLessonAction(
       topic_id: topicId,
       title,
       content_md_latex: contentMdLatex,
-      interactive_embed_url:
-        interactiveEmbedUrl ?? interactiveEmbeds[0]?.url ?? null,
-      interactive_embeds_json: interactiveEmbeds as unknown as Json,
+      interactive_embed_url: null,
+      interactive_embeds_json: lessonAttachments as unknown as Json,
       video_url: videoUrl,
       order_index: orderIndex,
       is_published: isPublished,

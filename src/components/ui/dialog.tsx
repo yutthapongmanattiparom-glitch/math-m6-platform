@@ -39,7 +39,7 @@ export function Dialog({
     >
       <div
         className={cn(
-          "relative max-h-[90vh] w-full overflow-y-auto rounded-xl border bg-background p-6 shadow-lg",
+          "relative max-h-[90vh] w-full overflow-y-auto rounded-2xl border border-border bg-card p-6 shadow-md",
           maxWidthClassName
         )}
         onClick={(event) => event.stopPropagation()}

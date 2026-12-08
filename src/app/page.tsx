@@ -14,15 +14,9 @@ import { SchoolLogo } from "@/components/ui/school-logo";
 
 export default function HomePage() {
   return (
-    <main className="min-h-screen bg-white text-foreground">
-      {/* Delicate warm terracotta-brown top hairline */}
-      <div
-        aria-hidden="true"
-        className="h-[2px] w-full bg-gradient-to-r from-[#E6A073]/70 via-primary/85 to-[#8F4B22]/65"
-      />
-
+    <main className="min-h-screen bg-background text-foreground">
       {/* Top Navigation */}
-      <div className="border-b border-border/80 bg-white">
+      <div className="border-b border-border bg-card">
         <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
           <div className="flex items-center gap-3.5">
             <SchoolLogo size="md" />
@@ -49,12 +43,12 @@ export default function HomePage() {
         </header>
       </div>
 
-      {/* Airy Hero Section on Clean White Paper */}
-      <section className="bg-white">
+      {/* Airy Hero Section on Pure White Surface */}
+      <section className="bg-card">
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:gap-14 lg:py-20 lg:px-8">
           <div className="space-y-6 lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary/70 px-3.5 py-1 text-xs font-medium text-accent-foreground">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+            <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-accent px-3.5 py-1 text-xs font-medium text-accent-foreground">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#0284C7]" />
               กลุ่มสาระการเรียนรู้คณิตศาสตร์ • หลักสูตรแกนกลางฯ สสวท.
             </div>
 
@@ -109,13 +103,13 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Soft Warm Cream Alternating Band for Workflow Strip */}
+      {/* Cool Slate Alternating Band for Workflow Strip */}
       <section
         aria-label="โครงสร้างการเรียนรู้และการวัดผล"
-        className="border-y border-border/80 bg-secondary/45 py-14"
+        className="border-y border-border bg-background py-14"
       >
         <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="overflow-hidden rounded-2xl border border-border bg-white">
+          <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
             <div className="grid divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0">
               <div className="space-y-3 p-7">
                 <div className="flex items-center justify-between">
@@ -173,7 +167,7 @@ export default function HomePage() {
       </section>
 
       {/* Clean Minimal Footer */}
-      <footer className="bg-white py-8">
+      <footer className="bg-card py-8">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 text-xs text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
           <p className="font-medium text-foreground">
             แพลตฟอร์มการเรียนรู้คณิตศาสตร์ ม.6 • โรงเรียนสวนกุหลาบวิทยาลัย ธนบุรี

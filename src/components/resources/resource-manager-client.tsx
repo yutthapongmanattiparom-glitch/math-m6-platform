@@ -608,7 +608,7 @@ export function ResourceManagerClient({
             return (
               <Card
                 key={item.id}
-                className="flex flex-col justify-between transition-colors hover:border-[#D4C7B8]"
+                className="flex flex-col justify-between transition-colors hover:border-primary/40"
               >
                 <CardHeader className="pb-3">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -669,18 +669,18 @@ export function ResourceManagerClient({
                     ) : null}
                   </div>
 
-                  <CardTitle className="mt-2.5 text-base leading-snug">
+                  <CardTitle className="mt-2.5 text-[17px] leading-snug">
                     {item.title}
                   </CardTitle>
                   {item.description ? (
-                    <CardDescription className="line-clamp-2 text-sm">
+                    <CardDescription className="line-clamp-2 text-sm leading-relaxed">
                       {item.description}
                     </CardDescription>
                   ) : null}
                 </CardHeader>
 
                 <CardContent className="space-y-3 pt-0">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                  <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-muted-foreground">
                     <span className="inline-flex items-center gap-1.5">
                       {item.fileSourceType === "drive_upload" ? (
                         <Upload className="h-3.5 w-3.5 text-primary" />
@@ -764,7 +764,7 @@ export function ResourceManagerClient({
                           size="sm"
                           disabled={isPending}
                           onClick={() => handleToggleSolution(item)}
-                          className="h-8 px-2.5 text-xs"
+                          className="h-8 px-2.5 text-[13px]"
                         >
                           {item.showSolution ? (
                             <>
@@ -819,7 +819,7 @@ export function ResourceManagerClient({
                         size="sm"
                         disabled={isPending}
                         onClick={() => setDeleteTarget(item)}
-                        className="ml-auto h-8 px-2.5 text-xs text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                        className="ml-auto h-8 px-2.5 text-[13px] text-rose-600 hover:bg-rose-50 hover:text-rose-700"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                         ลบ

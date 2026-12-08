@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BookOpen, MonitorPlay, Video } from "lucide-react";
+import { ArrowRight, BookOpen, Paperclip, Video } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { parseLessonAttachments } from "@/lib/lessons/lesson-attachments";
 import { createClient } from "@/lib/supabase/server";
 import type { LessonRow, MathTrack, TopicRow } from "@/types/database";
 
@@ -55,7 +56,7 @@ export default async function StudentLessonsPage() {
           บทเรียนคณิตศาสตร์ ม.6
         </h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          เลือกบทเรียนเพื่อศึกษาเนื้อหา สมการ และสื่อกราฟโต้ตอบ
+          เลือกบทเรียนเพื่อศึกษาเนื้อหา สมการ รูปภาพ และเอกสารประกอบ
         </p>
       </div>
 
@@ -115,39 +116,44 @@ export default async function StudentLessonsPage() {
                       </CardHeader>
 
                       <CardContent className="divide-y pt-4">
-                        {topicLessons.map((lesson) => (
-                          <div
-                            key={lesson.id}
-                            className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
-                          >
-                            <div className="min-w-0 space-y-1">
-                              <p className="truncate font-medium text-foreground">
-                                {lesson.title}
-                              </p>
-                              <div className="flex items-center gap-3 text-xs text-muted-foreground">
-                                {lesson.interactive_embed_url && (
-                                  <span className="inline-flex items-center gap-1">
-                                    <MonitorPlay className="h-3 w-3" />
-                                    สื่อกราฟโต้ตอบ
-                                  </span>
-                                )}
-                                {lesson.video_url && (
-                                  <span className="inline-flex items-center gap-1">
-                                    <Video className="h-3 w-3" />
-                                    วิดีโอประกอบ
-                                  </span>
-                                )}
+                        {topicLessons.map((lesson) => {
+                          const attachmentCount = parseLessonAttachments(
+                            lesson.interactive_embeds_json
+                          ).length;
+                          return (
+                            <div
+                              key={lesson.id}
+                              className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0"
+                            >
+                              <div className="min-w-0 space-y-1">
+                                <p className="truncate font-medium text-foreground">
+                                  {lesson.title}
+                                </p>
+                                <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                                  {attachmentCount > 0 && (
+                                    <span className="inline-flex items-center gap-1">
+                                      <Paperclip className="h-3 w-3" />
+                                      เอกสารประกอบ ({attachmentCount})
+                                    </span>
+                                  )}
+                                  {lesson.video_url && (
+                                    <span className="inline-flex items-center gap-1">
+                                      <Video className="h-3 w-3" />
+                                      วิดีโอประกอบ
+                                    </span>
+                                  )}
+                                </div>
                               </div>
-                            </div>
 
-                            <Link href={`/student/lessons/${lesson.id}`}>
-                              <Button variant="secondary" size="sm">
-                                <span>เข้าเรียน</span>
-                                <ArrowRight className="h-3.5 w-3.5" />
-                              </Button>
-                            </Link>
-                          </div>
-                        ))}
+                              <Link href={`/student/lessons/${lesson.id}`}>
+                                <Button variant="secondary" size="sm">
+                                  <span>เข้าเรียน</span>
+                                  <ArrowRight className="h-3.5 w-3.5" />
+                                </Button>
+                              </Link>
+                            </div>
+                          );
+                        })}
                       </CardContent>
                     </Card>
                   );

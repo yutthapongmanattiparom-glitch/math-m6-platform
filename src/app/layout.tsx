@@ -1,12 +1,19 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans_Thai } from "next/font/google";
+import { IBM_Plex_Sans_Thai, Noto_Sans_Thai } from "next/font/google";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 
 const ibmPlexSansThai = IBM_Plex_Sans_Thai({
   subsets: ["thai", "latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["500", "600", "700"],
   variable: "--font-ibm-plex-sans-thai",
+  display: "swap",
+});
+
+const notoSansThai = Noto_Sans_Thai({
+  subsets: ["thai", "latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-noto-sans-thai",
   display: "swap",
 });
 
@@ -22,8 +29,11 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="th" className={ibmPlexSansThai.variable}>
-      <body className="min-h-screen bg-background font-sans text-foreground">
+    <html
+      lang="th"
+      className={`${ibmPlexSansThai.variable} ${notoSansThai.variable}`}
+    >
+      <body className="min-h-screen bg-background font-sans text-foreground antialiased">
         {children}
       </body>
     </html>

@@ -23,6 +23,8 @@ const ROOT_FOLDER_ID = PropertiesService.getScriptProperties().getProperty('ROOT
 
 const ALLOWED_MIME_TYPES = [
   'application/pdf',
+  'application/vnd.ms-powerpoint',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
   'image/jpeg',
   'image/png',
   'image/webp',

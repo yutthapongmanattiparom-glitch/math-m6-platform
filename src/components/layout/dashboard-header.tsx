@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
@@ -27,13 +27,14 @@ import { SchoolLogo } from "@/components/ui/school-logo";
 import { cn } from "@/lib/utils";
 import type { UserRole } from "@/types/database";
 
-interface DashboardHeaderProps {
+export interface DashboardShellProps {
   fullName: string;
   role: UserRole;
   schoolName: string;
   homeHref: string;
   pendingGradingCount?: number;
   unresolvedMistakesCount?: number;
+  children?: React.ReactNode;
 }
 
 const ROLE_LABELS: Record<UserRole, string> = {
@@ -42,6 +43,12 @@ const ROLE_LABELS: Record<UserRole, string> = {
   student: "นักเรียน",
 };
 
+function getInitial(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return "ผ";
+  return Array.from(trimmed)[0] ?? "ผ";
+}
+
 export function DashboardHeader({
   fullName,
   role,
@@ -49,52 +56,11 @@ export function DashboardHeader({
   homeHref,
   pendingGradingCount = 0,
   unresolvedMistakesCount = 0,
-}: DashboardHeaderProps) {
+  children,
+}: DashboardShellProps) {
   const pathname = usePathname();
   const isTeacherOrAdmin = role === "teacher" || role === "admin";
   const [mobileOpen, setMobileOpen] = useState(false);
-  const [resourcesOpen, setResourcesOpen] = useState(false);
-  const resourcesMenuRef = useRef<HTMLDivElement | null>(null);
-
-  const resourceSubItems = useMemo(
-    () =>
-      isTeacherOrAdmin
-        ? [
-            {
-              href: "/teacher/materials",
-              label: "เอกสารประกอบการเรียน",
-              description: "ชีทสรุป สไลด์ และแบบฝึกหัด",
-              icon: FileText,
-              active: pathname.startsWith("/teacher/materials"),
-            },
-            {
-              href: "/teacher/enrichment-exams",
-              label: "ข้อสอบเพิ่มประสบการณ์",
-              description: "ข้อสอบแข่งขัน A-Level / สอวน. พร้อมเฉลย",
-              icon: Award,
-              active: pathname.startsWith("/teacher/enrichment-exams"),
-            },
-          ]
-        : [
-            {
-              href: "/student/materials",
-              label: "เอกสารประกอบการเรียน",
-              description: "ชีทสรุปและเอกสารประกอบการเรียน",
-              icon: FileText,
-              active: pathname.startsWith("/student/materials"),
-            },
-            {
-              href: "/student/enrichment-exams",
-              label: "ข้อสอบเพิ่มประสบการณ์",
-              description: "คลังข้อสอบเสริมทักษะและเฉลย",
-              icon: Award,
-              active: pathname.startsWith("/student/enrichment-exams"),
-            },
-          ],
-    [isTeacherOrAdmin, pathname]
-  );
-
-  const isResourcesActive = resourceSubItems.some((sub) => sub.active);
 
   const navItems = useMemo(
     () =>
@@ -185,339 +151,299 @@ export function DashboardHeader({
     [isTeacherOrAdmin, pathname, pendingGradingCount, unresolvedMistakesCount]
   );
 
-  // Sliding segmented-control active pill for desktop nav
-  const navRef = useRef<HTMLElement | null>(null);
-  const itemRefs = useRef<Record<string, HTMLElement | null>>({});
-  const [indicator, setIndicator] = useState<{
-    left: number;
-    width: number;
-    visible: boolean;
-  }>({ left: 0, width: 0, visible: false });
+  const resourceSubItems = useMemo(
+    () =>
+      isTeacherOrAdmin
+        ? [
+            {
+              href: "/teacher/materials",
+              label: "เอกสารประกอบการเรียน",
+              icon: FileText,
+              active: pathname.startsWith("/teacher/materials"),
+            },
+            {
+              href: "/teacher/enrichment-exams",
+              label: "ข้อสอบเพิ่มประสบการณ์",
+              icon: Award,
+              active: pathname.startsWith("/teacher/enrichment-exams"),
+            },
+          ]
+        : [
+            {
+              href: "/student/materials",
+              label: "เอกสารประกอบการเรียน",
+              icon: FileText,
+              active: pathname.startsWith("/student/materials"),
+            },
+            {
+              href: "/student/enrichment-exams",
+              label: "ข้อสอบเพิ่มประสบการณ์",
+              icon: Award,
+              active: pathname.startsWith("/student/enrichment-exams"),
+            },
+          ],
+    [isTeacherOrAdmin, pathname]
+  );
 
-  const updateIndicator = useCallback(() => {
-    const activeKey = isResourcesActive
-      ? "__resources__"
-      : navItems.find((item) => item.active)?.href ?? null;
-    const el = activeKey ? itemRefs.current[activeKey] : null;
-    if (!el || !navRef.current) {
-      setIndicator((prev) => ({ ...prev, visible: false }));
-      return;
-    }
-    setIndicator({
-      left: el.offsetLeft,
-      width: el.offsetWidth,
-      visible: true,
-    });
-  }, [isResourcesActive, navItems]);
+  const isResourcesActive = resourceSubItems.some((sub) => sub.active);
+  const [resourcesOpen, setResourcesOpen] = useState(isResourcesActive);
 
   useEffect(() => {
-    updateIndicator();
-    window.addEventListener("resize", updateIndicator);
-    return () => window.removeEventListener("resize", updateIndicator);
-  }, [updateIndicator]);
+    if (isResourcesActive) {
+      setResourcesOpen(true);
+    }
+  }, [isResourcesActive]);
 
   useEffect(() => {
     setMobileOpen(false);
-    setResourcesOpen(false);
   }, [pathname]);
 
   useEffect(() => {
-    if (!resourcesOpen) return;
-
-    function handleClickOutside(event: MouseEvent) {
-      if (
-        resourcesMenuRef.current &&
-        !resourcesMenuRef.current.contains(event.target as Node)
-      ) {
-        setResourcesOpen(false);
-      }
-    }
-
+    if (!mobileOpen) return;
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        setResourcesOpen(false);
+        setMobileOpen(false);
       }
     }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [mobileOpen]);
 
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [resourcesOpen]);
+  const avatarInitial = getInitial(fullName);
 
-  return (
-    <header className="sticky top-0 z-30 border-b border-border bg-white/92 backdrop-blur-md">
-      {/* Subtle warm terracotta-brown hairline accent */}
-      <div
-        aria-hidden="true"
-        className="h-[2px] w-full bg-gradient-to-r from-[#E6A073]/70 via-primary/80 to-[#8F4B22]/65"
-      />
-
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2.5 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-4">
+  const sidebarNavContent = (
+    <div className="flex h-full flex-col justify-between">
+      <div className="flex min-h-0 flex-1 flex-col">
+        {/* School Brand Header */}
+        <div className="flex items-center justify-between border-b border-border/80 px-4 py-4">
           <Link
             href={homeHref}
-            className="group flex items-center gap-3 rounded-lg py-0.5 transition-opacity hover:opacity-90"
+            className="group flex min-w-0 items-center gap-3 rounded-xl transition-opacity hover:opacity-90"
           >
             <SchoolLogo
               size="sm"
-              className="transition-transform duration-200 group-hover:scale-[1.04]"
+              className="shrink-0 transition-transform duration-150 group-hover:scale-[1.03]"
             />
-            <div>
-              <p className="text-sm font-bold tracking-tight text-foreground sm:text-base">
+            <div className="min-w-0">
+              <p className="truncate text-base font-bold tracking-tight text-foreground">
                 คณิตศาสตร์ ม.6
               </p>
-              <p className="hidden text-xs text-muted-foreground sm:block">
+              <p className="truncate text-xs leading-snug text-muted-foreground">
                 {schoolName}
               </p>
             </div>
           </Link>
 
-          <nav
-            ref={navRef}
-            aria-label="เมนูหลัก"
-            className="relative hidden items-center gap-0.5 rounded-xl border border-border/80 bg-secondary/75 p-1 lg:flex"
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="shrink-0 lg:hidden"
+            onClick={() => setMobileOpen(false)}
+            aria-label="ปิดแถบเมนู"
           >
-            {indicator.visible ? (
-              <span
-                aria-hidden="true"
-                style={{
-                  transform: `translateX(${indicator.left - 4}px)`,
-                  width: `${indicator.width}px`,
-                }}
-                className="pointer-events-none absolute left-1 top-1 bottom-1 rounded-lg border border-border/70 bg-card shadow-[0_1px_2px_rgba(16,24,40,0.06)] transition-[transform,width] duration-250 ease-out"
-              />
-            ) : null}
+            <X className="h-4 w-4" />
+          </Button>
+        </div>
 
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  ref={(el) => {
-                    itemRefs.current[item.href] = el;
-                  }}
-                  href={item.href}
-                  className={cn(
-                    "group relative z-10 inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm transition-colors duration-150 active:scale-[0.98]",
-                    item.active
-                      ? "font-semibold text-foreground"
-                      : "font-medium text-muted-foreground hover:text-foreground"
-                  )}
-                >
+        {/* Vertical Navigation Links */}
+        <nav
+          aria-label="เมนูนำทางหลัก"
+          className="flex-1 space-y-1 overflow-y-auto px-3 py-4"
+        >
+          <p className="px-3 pb-1.5 text-xs font-semibold tracking-wide text-muted-foreground">
+            {isTeacherOrAdmin ? "เมนูสำหรับผู้สอน" : "เมนูสำหรับนักเรียน"}
+          </p>
+
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-current={item.active ? "page" : undefined}
+                className={cn(
+                  "group flex items-center justify-between rounded-xl px-3 py-2.5 text-[15px] transition duration-150 ease-out",
+                  item.active
+                    ? "bg-accent font-semibold text-accent-foreground"
+                    : "font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+                )}
+              >
+                <span className="flex min-w-0 items-center gap-3">
                   <Icon
                     className={cn(
-                      "h-4 w-4 transition-colors duration-150",
+                      "h-[18px] w-[18px] shrink-0 transition-colors duration-150",
                       item.active
                         ? "text-primary"
                         : "text-muted-foreground group-hover:text-foreground"
                     )}
                   />
-                  <span>{item.label}</span>
-                  {item.badgeCount > 0 ? (
-                    <span className="ml-0.5 inline-flex h-4.5 min-w-4.5 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-bold tabular-nums text-white">
-                      {item.badgeCount}
-                    </span>
-                  ) : null}
-                </Link>
-              );
-            })}
+                  <span className="truncate">{item.label}</span>
+                </span>
 
-            {/* Learning Resources Dropdown */}
-            <div ref={resourcesMenuRef} className="relative z-20">
-              <button
-                ref={(el) => {
-                  itemRefs.current["__resources__"] = el;
-                }}
-                type="button"
-                aria-haspopup="menu"
-                aria-expanded={resourcesOpen}
-                onClick={() => setResourcesOpen((prev) => !prev)}
-                className={cn(
-                  "group relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2.5 py-1.5 text-sm transition-colors duration-150 active:scale-[0.98]",
-                  isResourcesActive
-                    ? "font-semibold text-foreground"
-                    : "font-medium text-muted-foreground hover:text-foreground"
-                )}
-              >
+                {item.badgeCount > 0 ? (
+                  <span className="ml-2 inline-flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-amber-500 px-1.5 text-xs font-bold tabular-nums text-white">
+                    {item.badgeCount}
+                  </span>
+                ) : null}
+              </Link>
+            );
+          })}
+
+          {/* Learning Resources Collapsible Dropdown Group */}
+          <div className="pt-1">
+            <button
+              type="button"
+              aria-expanded={resourcesOpen}
+              onClick={() => setResourcesOpen((prev) => !prev)}
+              className={cn(
+                "group flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-[15px] transition duration-150 ease-out",
+                isResourcesActive
+                  ? "bg-accent/70 font-semibold text-accent-foreground"
+                  : "font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
+              )}
+            >
+              <span className="flex min-w-0 items-center gap-3">
                 <FolderOpen
                   className={cn(
-                    "h-4 w-4 transition-colors duration-150",
+                    "h-[18px] w-[18px] shrink-0 transition-colors duration-150",
                     isResourcesActive
                       ? "text-primary"
                       : "text-muted-foreground group-hover:text-foreground"
                   )}
                 />
-                <span>คลังเอกสาร</span>
-                <ChevronDown
-                  className={cn(
-                    "h-3.5 w-3.5 transition-transform duration-150",
-                    resourcesOpen ? "rotate-180" : ""
-                  )}
-                />
-              </button>
+                <span className="truncate">คลังเอกสาร</span>
+              </span>
+              <ChevronDown
+                className={cn(
+                  "h-4 w-4 shrink-0 transition-transform duration-150",
+                  resourcesOpen ? "rotate-180" : ""
+                )}
+              />
+            </button>
 
-              {resourcesOpen ? (
-                <div
-                  role="menu"
-                  aria-label="เมนูย่อยคลังเอกสาร"
-                  className="absolute left-0 top-full mt-2 w-72 origin-top-left rounded-2xl border border-border bg-card p-1.5 shadow-[0_10px_28px_rgba(36,28,22,0.08)]"
-                >
-                  {resourceSubItems.map((sub) => {
-                    const SubIcon = sub.icon;
-                    return (
-                      <Link
-                        key={sub.href}
-                        href={sub.href}
-                        role="menuitem"
-                        onClick={() => setResourcesOpen(false)}
-                        className={cn(
-                          "flex items-start gap-2.5 rounded-lg px-3 py-2.5 transition-colors",
-                          sub.active
-                            ? "bg-accent text-accent-foreground"
-                            : "text-foreground hover:bg-secondary/75"
-                        )}
-                      >
-                        <span
-                          className={cn(
-                            "mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border",
-                            sub.active
-                              ? "border-primary/25 bg-primary/10 text-primary"
-                              : "border-border/80 bg-background text-muted-foreground"
-                          )}
-                        >
-                          <SubIcon className="h-4 w-4" />
-                        </span>
-                        <span className="min-w-0">
-                          <span className="block text-sm font-semibold leading-snug">
-                            {sub.label}
-                          </span>
-                          <span className="mt-0.5 block text-xs text-muted-foreground">
-                            {sub.description}
-                          </span>
-                        </span>
-                      </Link>
-                    );
-                  })}
-                </div>
-              ) : null}
-            </div>
-          </nav>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <div className="hidden text-right sm:block">
-            <p className="text-sm font-semibold leading-tight text-foreground">
-              {fullName}
-            </p>
-            <Badge variant="secondary" className="mt-1 text-[11px]">
-              {ROLE_LABELS[role]}
-            </Badge>
-          </div>
-
-          <form action={logoutAction} className="hidden sm:block">
-            <Button type="submit" variant="outline" size="sm">
-              <LogOut className="h-4 w-4" />
-              <span>ออกจากระบบ</span>
-            </Button>
-          </form>
-
-          <Button
-            type="button"
-            variant="outline"
-            size="icon"
-            className="lg:hidden"
-            onClick={() => setMobileOpen((prev) => !prev)}
-            aria-expanded={mobileOpen}
-            aria-label={mobileOpen ? "ปิดเมนูหลัก" : "เปิดเมนูหลัก"}
-          >
-            {mobileOpen ? (
-              <X className="h-4 w-4" />
-            ) : (
-              <Menu className="h-4 w-4" />
-            )}
-          </Button>
-        </div>
-      </div>
-
-      {mobileOpen ? (
-        <div className="border-t border-border bg-card px-4 py-3 shadow-sm lg:hidden">
-          <div className="mb-3 flex items-center justify-between border-b border-border/70 pb-2.5 sm:hidden">
-            <div>
-              <p className="text-sm font-semibold text-foreground">{fullName}</p>
-              <p className="text-xs text-muted-foreground">{schoolName}</p>
-            </div>
-            <Badge variant="secondary">{ROLE_LABELS[role]}</Badge>
-          </div>
-
-          <nav aria-label="เมนูมือถือ" className="grid gap-1">
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={cn(
-                    "flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
-                    item.active
-                      ? "bg-accent font-semibold text-accent-foreground"
-                      : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
-                  )}
-                >
-                  <span className="flex items-center gap-2.5">
-                    <Icon className="h-4 w-4 text-primary" />
-                    {item.label}
-                  </span>
-                  {item.badgeCount > 0 ? (
-                    <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-amber-500 px-1.5 text-[11px] font-bold tabular-nums text-white">
-                      {item.badgeCount}
-                    </span>
-                  ) : null}
-                </Link>
-              );
-            })}
-
-            <div className="mt-1.5 border-t border-border/70 pt-2">
-              <p className="flex items-center gap-2 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                <FolderOpen className="h-3.5 w-3.5 text-primary" />
-                คลังเอกสาร
-              </p>
-              <div className="mt-1 grid gap-1">
+            {resourcesOpen ? (
+              <div className="mt-1 ml-4 space-y-1 border-l border-border pl-2.5">
                 {resourceSubItems.map((sub) => {
                   const SubIcon = sub.icon;
                   return (
                     <Link
                       key={sub.href}
                       href={sub.href}
+                      aria-current={sub.active ? "page" : undefined}
                       className={cn(
-                        "flex items-center gap-2.5 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                        "group flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm transition duration-150 ease-out",
                         sub.active
                           ? "bg-accent font-semibold text-accent-foreground"
-                          : "text-muted-foreground hover:bg-secondary/70 hover:text-foreground"
+                          : "font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
                       )}
                     >
-                      <SubIcon className="h-4 w-4 text-primary" />
-                      <span>{sub.label}</span>
+                      <SubIcon
+                        className={cn(
+                          "h-4 w-4 shrink-0 transition-colors duration-150",
+                          sub.active
+                            ? "text-primary"
+                            : "text-muted-foreground group-hover:text-foreground"
+                        )}
+                      />
+                      <span className="truncate">{sub.label}</span>
                     </Link>
                   );
                 })}
               </div>
-            </div>
-          </nav>
+            ) : null}
+          </div>
+        </nav>
+      </div>
 
-          <form
-            action={logoutAction}
-            className="mt-3 border-t border-border/70 pt-2.5 sm:hidden"
-          >
-            <Button type="submit" variant="outline" className="w-full justify-center">
-              <LogOut className="h-4 w-4" />
-              ออกจากระบบ
-            </Button>
-          </form>
+      {/* User Profile & Logout Footer */}
+      <div className="border-t border-border/80 bg-card p-3.5">
+        <div className="flex items-center gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+            {avatarInitial}
+          </div>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-semibold text-foreground">
+              {fullName}
+            </p>
+            <Badge variant="secondary" className="mt-0.5 text-xs">
+              {ROLE_LABELS[role]}
+            </Badge>
+          </div>
         </div>
-      ) : null}
-    </header>
+
+        <form action={logoutAction} className="mt-3">
+          <Button
+            type="submit"
+            variant="outline"
+            size="sm"
+            className="w-full justify-center text-sm"
+          >
+            <LogOut className="h-4 w-4" />
+            <span>ออกจากระบบ</span>
+          </Button>
+        </form>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-background lg:grid lg:grid-cols-[236px_minmax(0,1fr)]">
+      {/* Persistent Desktop Vertical Sidebar */}
+      <aside className="hidden border-r border-border bg-card lg:sticky lg:top-0 lg:block lg:h-screen">
+        {sidebarNavContent}
+      </aside>
+
+      {/* Right Column: Mobile Top Bar + Main Content */}
+      <div className="flex min-w-0 flex-col overflow-x-auto">
+        {/* Responsive Mobile Header */}
+        <header className="sticky top-0 z-30 flex items-center justify-between gap-3 border-b border-border bg-card/95 px-4 py-3 backdrop-blur-md lg:hidden">
+          <Link
+            href={homeHref}
+            className="flex min-w-0 items-center gap-2.5"
+          >
+            <SchoolLogo size="sm" className="shrink-0" />
+            <div className="min-w-0">
+              <p className="truncate text-base font-bold tracking-tight text-foreground">
+                คณิตศาสตร์ ม.6
+              </p>
+              <p className="truncate text-xs text-muted-foreground">
+                {schoolName}
+              </p>
+            </div>
+          </Link>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="icon"
+            onClick={() => setMobileOpen(true)}
+            aria-expanded={mobileOpen}
+            aria-label="เปิดเมนูนำทาง"
+          >
+            <Menu className="h-4 w-4" />
+          </Button>
+        </header>
+
+        {/* Responsive Mobile Slide-Over Drawer */}
+        {mobileOpen ? (
+          <div className="fixed inset-0 z-40 flex lg:hidden">
+            <div
+              aria-hidden="true"
+              onClick={() => setMobileOpen(false)}
+              className="fixed inset-0 bg-slate-900/35 backdrop-blur-[1px]"
+            />
+            <aside className="relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-border bg-card shadow-lg">
+              {sidebarNavContent}
+            </aside>
+          </div>
+        ) : null}
+
+        {/* Main Workspace Content (equal left/right margins beside sidebar, full balanced width + horizontal scroll safety) */}
+        <main className="w-full min-w-0 flex-1 overflow-x-auto px-4 py-5 sm:px-6 lg:px-8 lg:py-6">
+          <div className="w-full min-w-0 max-w-none">{children}</div>
+        </main>
+      </div>
+    </div>
   );
 }

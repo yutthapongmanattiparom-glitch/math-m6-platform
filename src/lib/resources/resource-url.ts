@@ -75,8 +75,22 @@ export function getResourcePreviewInfo(rawUrl: string): ResourcePreviewInfo {
     };
   }
 
-  // Canva design share link -> ?embed
+  // Google Slides -> /presentation/d/<ID>/embed
   const host = parsed.hostname.toLowerCase();
+  if (host === "docs.google.com") {
+    const slidesMatch = /\/presentation\/d\/([A-Za-z0-9_-]+)/.exec(
+      parsed.pathname
+    );
+    if (slidesMatch?.[1]) {
+      return {
+        previewUrl: `https://docs.google.com/presentation/d/${slidesMatch[1]}/embed?start=false&loop=false`,
+        openUrl: `https://docs.google.com/presentation/d/${slidesMatch[1]}/present`,
+        renderMode: "iframe",
+      };
+    }
+  }
+
+  // Canva design share link -> ?embed
   if (
     (host === "canva.com" || host === "www.canva.com") &&
     parsed.pathname.includes("/design/")

@@ -1,24 +1,27 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useActionState, useState } from "react";
 import {
   AlertCircle,
   ArrowDown,
   ArrowUp,
   CheckCircle2,
   Eye,
-  LineChart,
+  FileText,
+  Link2,
   Loader2,
+  Paperclip,
   Plus,
+  Presentation,
   Save,
   Trash2,
+  Upload,
   Video,
 } from "lucide-react";
 import type { LessonActionState } from "@/app/actions/lesson";
-import { GraphEmbedViewer } from "@/components/lessons/graph-embed-viewer";
+import { LessonAttachmentsViewer } from "@/components/lessons/lesson-attachments-viewer";
 import { SafeEmbedFrame } from "@/components/lessons/safe-embed-frame";
 import { MathContent } from "@/components/math/math-content";
-import { MathToolbar } from "@/components/math/math-toolbar";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -27,11 +30,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import {
-  parseInteractiveEmbeds,
-  validateAndNormalizeGraphUrl,
-  type GraphDisplayMode,
-  type GraphEmbedItem,
-} from "@/lib/math/graph-embed";
+  parseLessonAttachments,
+  type LessonAttachmentItem,
+} from "@/lib/lessons/lesson-attachments";
+import { validateSafeHttpsUrl } from "@/lib/resources/resource-url";
 import { validateAndNormalizeEmbedUrl } from "@/lib/security/embed-url";
 import type { LessonRow, TopicRow } from "@/types/database";
 
@@ -47,13 +49,44 @@ interface LessonEditorProps {
 
 const initialState: LessonActionState = {};
 
+function formatBytes(bytes: number | null): string | null {
+  if (!bytes || bytes <= 0) return null;
+  if (bytes < 1024 * 1024) {
+    return `${Math.round(bytes / 1024)} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
+
+function getFileBadgeLabel(item: LessonAttachmentItem): string {
+  if (item.sourceType === "link") {
+    const lower = (item.url ?? "").toLowerCase();
+    if (lower.includes("docs.google.com/presentation")) return "Google Slides";
+    if (lower.includes("drive.google.com")) return "Google Drive";
+    if (lower.includes("canva.com")) return "Canva";
+    return "ลิงก์";
+  }
+  const mime = (item.mimeType ?? "").toLowerCase();
+  const name = (item.fileName ?? "").toLowerCase();
+  if (
+    mime.includes("powerpoint") ||
+    mime.includes("presentationml") ||
+    name.endsWith(".ppt") ||
+    name.endsWith(".pptx")
+  ) {
+    return "PowerPoint";
+  }
+  if (mime === "application/pdf" || name.endsWith(".pdf")) {
+    return "PDF";
+  }
+  return "ไฟล์แนบ";
+}
+
 export function LessonEditor({
   topics,
   initialLesson,
   initialSaved,
   action,
 }: LessonEditorProps) {
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [state, formAction, isPending] = useActionState(action, initialState);
 
   const [topicId, setTopicId] = useState(
@@ -63,18 +96,16 @@ export function LessonEditor({
   const [content, setContent] = useState(
     initialLesson?.content_md_latex ?? ""
   );
-  const [graphEmbeds, setGraphEmbeds] = useState<GraphEmbedItem[]>(() =>
-    parseInteractiveEmbeds(
-      initialLesson?.interactive_embeds_json,
-      initialLesson?.interactive_embed_url
-    )
+
+  // Primary lesson materials: PDF, PowerPoint (.ppt/.pptx), or Link
+  const [attachments, setAttachments] = useState<LessonAttachmentItem[]>(() =>
+    parseLessonAttachments(initialLesson?.interactive_embeds_json)
   );
-  const [newGraphTitle, setNewGraphTitle] = useState("");
-  const [newGraphUrl, setNewGraphUrl] = useState("");
-  const [newGraphCaption, setNewGraphCaption] = useState("");
-  const [newGraphMode, setNewGraphMode] =
-    useState<GraphDisplayMode>("interactive");
-  const [graphError, setGraphError] = useState<string | null>(null);
+  const [attachMode, setAttachMode] = useState<"upload" | "link">("upload");
+  const [newAttachTitle, setNewAttachTitle] = useState("");
+  const [newAttachUrl, setNewAttachUrl] = useState("");
+  const [uploadingAttachment, setUploadingAttachment] = useState(false);
+  const [attachError, setAttachError] = useState<string | null>(null);
 
   const [videoUrl, setVideoUrl] = useState(initialLesson?.video_url ?? "");
   const [orderIndex, setOrderIndex] = useState(
@@ -85,45 +116,100 @@ export function LessonEditor({
   );
 
   const videoValidation = validateAndNormalizeEmbedUrl(videoUrl);
-  const newGraphCheck = newGraphUrl.trim()
-    ? validateAndNormalizeGraphUrl(newGraphUrl, newGraphMode)
-    : null;
 
-  function handleAddGraph() {
-    setGraphError(null);
-    const check = validateAndNormalizeGraphUrl(newGraphUrl, newGraphMode);
-    if (!check.valid || !check.provider || !check.embedUrl) {
-      setGraphError(check.error ?? "ลิงก์กราฟไม่ถูกต้อง");
+  async function handleUploadAttachment(file: File | null) {
+    if (!file) return;
+    setAttachError(null);
+
+    if (file.size > 15 * 1024 * 1024) {
+      setAttachError(
+        "ไฟล์มีขนาดเกิน 15 MB กรุณาอัปโหลดขึ้น Google Drive / Google Slides แล้วเลือกแท็บ 'แนบลิงก์' แทน"
+      );
+      return;
+    }
+
+    setUploadingAttachment(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      formData.append("kind", "attachment");
+
+      const res = await fetch("/api/lessons/upload", {
+        method: "POST",
+        body: formData,
+      });
+      const payload = (await res.json()) as {
+        error?: string;
+        driveFileId?: string;
+        fileId?: string;
+        fileName?: string;
+        mimeType?: string;
+        sizeBytes?: number;
+      };
+
+      const driveFileId = payload.driveFileId ?? payload.fileId;
+      if (!res.ok || !driveFileId) {
+        setAttachError(payload.error ?? "อัปโหลดไฟล์เนื้อหาไม่สำเร็จ");
+        return;
+      }
+
+      const defaultTitle =
+        newAttachTitle.trim() ||
+        (payload.fileName ?? file.name).replace(/\.[^.]+$/, "");
+
+      setAttachments((prev) => [
+        ...prev,
+        {
+          id: `att-${Date.now()}`,
+          title: defaultTitle,
+          sourceType: "drive_upload",
+          url: null,
+          driveFileId,
+          fileName: payload.fileName ?? file.name,
+          mimeType: payload.mimeType ?? file.type,
+          sizeBytes: payload.sizeBytes ?? file.size,
+        },
+      ]);
+      setNewAttachTitle("");
+    } catch {
+      setAttachError("ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์อัปโหลดได้");
+    } finally {
+      setUploadingAttachment(false);
+    }
+  }
+
+  function handleAddAttachmentLink() {
+    setAttachError(null);
+    const check = validateSafeHttpsUrl(newAttachUrl);
+    if (!check.valid || !check.url) {
+      setAttachError(check.error ?? "กรุณาระบุลิงก์เอกสาร https:// ให้ถูกต้อง");
       return;
     }
 
     const titleText =
-      newGraphTitle.trim() ||
-      (check.provider === "desmos"
-        ? `กราฟ Desmos #${graphEmbeds.length + 1}`
-        : `กราฟ GeoGebra #${graphEmbeds.length + 1}`);
+      newAttachTitle.trim() || `สื่อประกอบบทเรียน #${attachments.length + 1}`;
 
-    setGraphEmbeds((prev) => [
+    setAttachments((prev) => [
       ...prev,
       {
-        id: `graph-${Date.now()}`,
+        id: `att-${Date.now()}`,
         title: titleText,
-        provider: check.provider!,
-        url: check.embedUrl!,
-        caption: newGraphCaption.trim(),
-        displayMode: newGraphMode,
+        sourceType: "link",
+        url: check.url!,
+        driveFileId: null,
+        fileName: null,
+        mimeType: null,
+        sizeBytes: null,
       },
     ]);
-    setNewGraphTitle("");
-    setNewGraphUrl("");
-    setNewGraphCaption("");
-    setNewGraphMode("interactive");
+    setNewAttachTitle("");
+    setNewAttachUrl("");
   }
 
-  function moveGraph(index: number, dir: -1 | 1) {
+  function moveAttachment(index: number, dir: -1 | 1) {
     const target = index + dir;
-    if (target < 0 || target >= graphEmbeds.length) return;
-    setGraphEmbeds((prev) => {
+    if (target < 0 || target >= attachments.length) return;
+    setAttachments((prev) => {
       const copy = [...prev];
       const temp = copy[index]!;
       copy[index] = copy[target]!;
@@ -132,8 +218,8 @@ export function LessonEditor({
     });
   }
 
-  function removeGraph(id: string) {
-    setGraphEmbeds((prev) => prev.filter((item) => item.id !== id));
+  function removeAttachment(id: string) {
+    setAttachments((prev) => prev.filter((item) => item.id !== id));
   }
 
   return (
@@ -145,13 +231,8 @@ export function LessonEditor({
       />
       <input
         type="hidden"
-        name="interactiveEmbedsJson"
-        value={JSON.stringify(graphEmbeds)}
-      />
-      <input
-        type="hidden"
-        name="interactiveEmbedUrl"
-        value={graphEmbeds[0]?.url ?? ""}
+        name="lessonAttachmentsJson"
+        value={JSON.stringify(attachments)}
       />
 
       {initialSaved && !state.error && !state.success && (
@@ -176,12 +257,12 @@ export function LessonEditor({
       )}
 
       <div className="grid gap-6 lg:grid-cols-2">
-        {/* ฝั่งซ้าย: ฟอร์มแก้ไขและแถบปุ่มลัดสมการ */}
-        <Card className="h-fit">
+        {/* ฝั่งซ้าย: ฟอร์มข้อมูลบทเรียนและแนบไฟล์/ลิงก์เนื้อหา */}
+        <Card className="h-fit min-w-0">
           <CardHeader>
             <CardTitle className="text-lg">ข้อมูลและเนื้อหาบทเรียน</CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
+          <CardContent className="space-y-5">
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="topicId">บทเรียน (Topic)</Label>
@@ -235,125 +316,165 @@ export function LessonEditor({
               />
             </div>
 
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="contentMdLatex">
-                  เนื้อหา (รองรับ Markdown และสมการ LaTeX: $...$ / $$...$$)
-                </Label>
-                <span className="text-[11px] text-muted-foreground">
-                  ใช้ --- เพื่อคั่นสไลด์สำหรับโหมดนำเสนอ
-                </span>
-              </div>
-              <MathToolbar
-                textareaRef={textareaRef}
-                value={content}
-                onChange={setContent}
-                disabled={isPending}
-              />
-              <textarea
-                ref={textareaRef}
-                id="contentMdLatex"
-                name="contentMdLatex"
-                rows={14}
-                value={content}
-                onChange={(e) => setContent(e.target.value)}
-                placeholder={
-                  "# นิยามลิมิตของฟังก์ชัน\nเมื่อ $x$ เข้าใกล้ $a$ ค่าของ $f(x)$ เข้าใกล้ $L$\n$$\n\\lim_{x \\to a} f(x) = L\n$$"
-                }
-                required
-                disabled={isPending}
-                className="w-full rounded-b-lg border border-input bg-background px-3 py-2.5 font-mono text-sm leading-relaxed shadow-xs focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-              />
-            </div>
-
-            <div className="space-y-3 rounded-xl border border-border bg-secondary/35 p-4">
-              <div className="flex items-center justify-between gap-2">
-                <Label className="flex items-center gap-1.5 text-sm font-semibold">
-                  <LineChart className="h-4 w-4 text-primary" />
-                  <span>กราฟ Interactive (Desmos / GeoGebra) — เพิ่มได้หลายกราฟ</span>
+            {/* ส่วนเนื้อหาหลัก: แนบไฟล์ PDF, PowerPoint หรือ ลิงก์ */}
+            <div className="space-y-3.5 rounded-xl border border-border bg-secondary/40 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <Label className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                  <Paperclip className="h-4 w-4 text-primary" />
+                  <span>เนื้อหาบทเรียน (แนบไฟล์ PDF, PowerPoint หรือ ลิงก์)</span>
                 </Label>
                 <Badge variant="outline" className="tabular-nums">
-                  {graphEmbeds.length} กราฟ
+                  {attachments.length} รายการ
                 </Badge>
               </div>
 
-              <div className="grid gap-2.5 sm:grid-cols-2">
-                <Input
-                  value={newGraphTitle}
-                  onChange={(e) => setNewGraphTitle(e.target.value)}
-                  placeholder="ชื่อกราฟ เช่น กราฟอนุพันธ์และเส้นสัมผัส"
-                  disabled={isPending}
-                />
-                <Input
-                  type="url"
-                  value={newGraphUrl}
-                  onChange={(e) => setNewGraphUrl(e.target.value)}
-                  placeholder="https://www.desmos.com/calculator/... หรือ https://www.geogebra.org/m/..."
-                  disabled={isPending}
-                />
-              </div>
-
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Input
-                  value={newGraphCaption}
-                  onChange={(e) => setNewGraphCaption(e.target.value)}
-                  placeholder="คำอธิบายสั้นๆ ชวนนักเรียนลองเลื่อนสไลเดอร์ (ถ้ามี)"
-                  disabled={isPending}
-                  className="flex-1"
-                />
-                <select
-                  value={newGraphMode}
-                  onChange={(e) =>
-                    setNewGraphMode(e.target.value as GraphDisplayMode)
-                  }
-                  disabled={isPending}
-                  aria-label="รูปแบบการแสดงผลกราฟ"
-                  className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs"
-                >
-                  <option value="interactive">
-                    เปิดแถบสมการและสไลเดอร์เต็มรูปแบบ (แนะนำ)
-                  </option>
-                  <option value="compact">แสดงเฉพาะกราฟ (Compact)</option>
-                </select>
-                <Button
+              <div className="inline-flex rounded-xl border border-border bg-card p-1 text-[13px]">
+                <button
                   type="button"
-                  variant="secondary"
-                  size="sm"
-                  disabled={isPending || !newGraphUrl.trim()}
-                  onClick={handleAddGraph}
+                  onClick={() => {
+                    setAttachError(null);
+                    setAttachMode("upload");
+                  }}
+                  className={
+                    attachMode === "upload"
+                      ? "rounded-lg bg-primary px-3.5 py-1.5 font-medium text-primary-foreground"
+                      : "rounded-lg px-3.5 py-1.5 text-muted-foreground hover:text-foreground"
+                  }
                 >
-                  <Plus className="h-4 w-4" />
-                  เพิ่มกราฟ
-                </Button>
+                  อัปโหลดไฟล์ (PDF / PowerPoint)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAttachError(null);
+                    setAttachMode("link");
+                  }}
+                  className={
+                    attachMode === "link"
+                      ? "rounded-lg bg-primary px-3.5 py-1.5 font-medium text-primary-foreground"
+                      : "rounded-lg px-3.5 py-1.5 text-muted-foreground hover:text-foreground"
+                  }
+                >
+                  แนบลิงก์เอกสาร / สไลด์
+                </button>
               </div>
 
-              {graphError ? (
-                <p className="text-xs text-destructive">{graphError}</p>
-              ) : null}
+              <Input
+                value={newAttachTitle}
+                onChange={(e) => setNewAttachTitle(e.target.value)}
+                placeholder="ชื่อไฟล์หรือสื่อ เช่น สไลด์บทที่ 1 ลิมิตและความต่อเนื่อง (เว้นว่างจะใช้ชื่อไฟล์)"
+                disabled={isPending || uploadingAttachment}
+              />
 
-              {newGraphCheck?.warning ? (
-                <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-xs leading-relaxed text-amber-900">
-                  <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-                  <span>{newGraphCheck.warning}</span>
+              {attachMode === "upload" ? (
+                <div className="space-y-2">
+                  <input
+                    type="file"
+                    accept=".pdf,.ppt,.pptx,.jpg,.jpeg,.png,.webp,application/pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/jpeg,image/png,image/webp"
+                    disabled={isPending || uploadingAttachment}
+                    onChange={(e) => {
+                      void handleUploadAttachment(e.target.files?.[0] ?? null);
+                      e.target.value = "";
+                    }}
+                    className="block w-full text-sm text-foreground file:mr-3 file:rounded-lg file:border-0 file:bg-primary file:px-3.5 file:py-2 file:text-[13px] file:font-semibold file:text-primary-foreground hover:file:bg-primary/90"
+                  />
+                  {uploadingAttachment ? (
+                    <p className="flex items-center gap-1.5 text-[13px] text-primary">
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      กำลังอัปโหลดไฟล์ขึ้น Google Drive...
+                    </p>
+                  ) : (
+                    <p className="text-[13px] leading-relaxed text-muted-foreground">
+                      รองรับไฟล์ PDF (.pdf), PowerPoint (.ppt, .pptx) และรูปภาพ ขนาดไม่เกิน 15 MB
+                      (หากไฟล์สไลด์ขนาดใหญ่มาก แนะนำให้อัปโหลดขึ้น Google Drive / Google Slides แล้วเลือกแท็บ &ldquo;แนบลิงก์&rdquo;)
+                    </p>
+                  )}
                 </div>
+              ) : (
+                <div className="space-y-2">
+                  <div className="flex flex-col gap-2 sm:flex-row">
+                    <Input
+                      type="url"
+                      value={newAttachUrl}
+                      onChange={(e) => setNewAttachUrl(e.target.value)}
+                      placeholder="https://drive.google.com/... หรือ https://docs.google.com/presentation/..."
+                      disabled={isPending}
+                      className="flex-1"
+                    />
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="sm"
+                      disabled={isPending || !newAttachUrl.trim()}
+                      onClick={handleAddAttachmentLink}
+                    >
+                      <Plus className="h-4 w-4" />
+                      เพิ่มลิงก์
+                    </Button>
+                  </div>
+                  <p className="text-[13px] text-muted-foreground">
+                    รองรับลิงก์ https:// เช่น Google Drive (PDF), Google Slides, Canva หรือเว็บไซต์สื่อการสอน
+                  </p>
+                </div>
+              )}
+
+              {attachError ? (
+                <p className="text-[13px] text-destructive">{attachError}</p>
               ) : null}
 
-              {graphEmbeds.length > 0 ? (
-                <div className="space-y-3 pt-2">
-                  {graphEmbeds.map((embed, idx) => (
-                    <div key={embed.id} className="space-y-2">
-                      <div className="flex items-center justify-between gap-2 text-xs">
-                        <span className="font-medium text-muted-foreground">
-                          กราฟลำดับที่ {idx + 1}
-                        </span>
-                        <div className="flex items-center gap-1">
+              {attachments.length > 0 ? (
+                <div className="space-y-2 pt-2">
+                  {attachments.map((item, idx) => {
+                    const badgeLabel = getFileBadgeLabel(item);
+                    const isPpt =
+                      badgeLabel === "PowerPoint" ||
+                      badgeLabel === "Google Slides";
+                    return (
+                      <div
+                        key={item.id}
+                        className="flex items-center justify-between gap-2 rounded-xl border border-border bg-card px-3.5 py-2.5"
+                      >
+                        <div className="flex min-w-0 items-center gap-2.5">
+                          {isPpt ? (
+                            <Presentation className="h-4 w-4 shrink-0 text-primary" />
+                          ) : item.sourceType === "drive_upload" ? (
+                            <FileText className="h-4 w-4 shrink-0 text-primary" />
+                          ) : (
+                            <Link2 className="h-4 w-4 shrink-0 text-primary" />
+                          )}
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <p className="truncate text-sm font-medium text-foreground">
+                                {item.title}
+                              </p>
+                              <Badge variant="outline" className="shrink-0 text-[11px]">
+                                {badgeLabel}
+                              </Badge>
+                            </div>
+                            <p className="truncate text-xs text-muted-foreground">
+                              {item.sourceType === "drive_upload" ? (
+                                <span className="inline-flex items-center gap-1">
+                                  <Upload className="h-3 w-3" />
+                                  {item.fileName ?? "ไฟล์ที่อัปโหลด"}
+                                  {formatBytes(item.sizeBytes)
+                                    ? ` (${formatBytes(item.sizeBytes)})`
+                                    : ""}
+                                </span>
+                              ) : (
+                                item.url
+                              )}
+                            </p>
+                          </div>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-1">
                           <Button
                             type="button"
                             variant="ghost"
                             size="icon"
                             className="h-7 w-7"
                             disabled={idx === 0 || isPending}
-                            onClick={() => moveGraph(idx, -1)}
+                            onClick={() => moveAttachment(idx, -1)}
                             title="เลื่อนขึ้น"
                           >
                             <ArrowUp className="h-3.5 w-3.5" />
@@ -363,8 +484,8 @@ export function LessonEditor({
                             variant="ghost"
                             size="icon"
                             className="h-7 w-7"
-                            disabled={idx === graphEmbeds.length - 1 || isPending}
-                            onClick={() => moveGraph(idx, 1)}
+                            disabled={idx === attachments.length - 1 || isPending}
+                            onClick={() => moveAttachment(idx, 1)}
                             title="เลื่อนลง"
                           >
                             <ArrowDown className="h-3.5 w-3.5" />
@@ -375,23 +496,39 @@ export function LessonEditor({
                             size="icon"
                             className="h-7 w-7 text-destructive hover:text-destructive"
                             disabled={isPending}
-                            onClick={() => removeGraph(embed.id)}
-                            title="ลบกราฟ"
+                            onClick={() => removeAttachment(item.id)}
+                            title="ลบรายการ"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </Button>
                         </div>
                       </div>
-                      <GraphEmbedViewer embed={embed} />
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               ) : null}
             </div>
 
+            {/* คำอธิบายเพิ่มเติม (ไม่บังคับ — คงความเข้ากันได้กับบทเรียนเดิมที่มี Markdown/KaTeX) */}
+            <div className="space-y-1.5">
+              <Label htmlFor="contentMdLatex">
+                คำอธิบายเพิ่มเติม / สรุปย่อ (ไม่บังคับ — รองรับสมการ $...$)
+              </Label>
+              <textarea
+                id="contentMdLatex"
+                name="contentMdLatex"
+                rows={3}
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                placeholder="เช่น คำแนะนำสำหรับนักเรียนก่อนเปิดอ่านสไลด์หรือชีทสรุป (ปล่อยว่างได้หากแนบไฟล์หรือลิงก์ไว้ด้านบนแล้ว)"
+                disabled={isPending}
+                className="w-full rounded-xl border border-input bg-secondary/40 px-3.5 py-2.5 text-[15px] leading-relaxed focus-visible:bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
+              />
+            </div>
+
             <div className="space-y-2">
               <Label htmlFor="videoUrl" className="flex items-center gap-1.5">
-                <Video className="h-3.5 w-3.5 text-muted-foreground" />
+                <Video className="h-4 w-4 text-muted-foreground" />
                 <span>ลิงก์วิดีโอสอน (YouTube) — ถ้ามี</span>
               </Label>
               <Input
@@ -424,7 +561,9 @@ export function LessonEditor({
 
               <Button
                 type="submit"
-                disabled={isPending || topics.length === 0}
+                disabled={
+                  isPending || topics.length === 0 || uploadingAttachment
+                }
               >
                 {isPending ? (
                   <>
@@ -443,7 +582,7 @@ export function LessonEditor({
         </Card>
 
         {/* ฝั่งขวา: Live Preview */}
-        <Card className="h-fit lg:sticky lg:top-20">
+        <Card className="h-fit min-w-0 lg:sticky lg:top-6">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 border-b pb-4">
             <CardTitle className="flex items-center gap-2 text-lg">
               <Eye className="h-5 w-5 text-primary" />
@@ -456,33 +595,34 @@ export function LessonEditor({
 
           <CardContent className="space-y-6 pt-5">
             <div>
-              <h2 className="text-xl font-bold text-slate-900">
+              <h2 className="text-xl font-bold text-foreground">
                 {title.trim() || "ชื่อเรื่องย่อย..."}
               </h2>
             </div>
 
-            {content.trim() ? (
-              <MathContent content={content} />
-            ) : (
-              <p className="rounded-lg border border-dashed py-8 text-center text-sm text-muted-foreground">
-                พิมพ์เนื้อหาหรือกดปุ่มแทรกสมการด้านซ้ายเพื่อดูตัวอย่างแบบเรียลไทม์
-              </p>
-            )}
-
-            {graphEmbeds.length > 0 && (
-              <div className="space-y-3 border-t pt-4">
-                <p className="text-sm font-semibold text-foreground">
-                  กราฟโต้ตอบ Interactive ({graphEmbeds.length} รายการ)
+            {attachments.length > 0 ? (
+              <div className="space-y-3">
+                <p className="flex items-center gap-1.5 text-sm font-semibold text-foreground">
+                  <Paperclip className="h-4 w-4 text-primary" />
+                  เนื้อหาและสื่อประกอบบทเรียน ({attachments.length} รายการ)
                 </p>
-                {graphEmbeds.map((embed) => (
-                  <GraphEmbedViewer key={embed.id} embed={embed} />
-                ))}
+                <LessonAttachmentsViewer attachments={attachments} />
               </div>
-            )}
+            ) : !content.trim() ? (
+              <p className="rounded-xl border border-dashed py-8 text-center text-sm text-muted-foreground">
+                แนบไฟล์ PDF, PowerPoint หรือวางลิงก์สื่อการสอนด้านซ้ายเพื่อดูตัวอย่าง
+              </p>
+            ) : null}
+
+            {content.trim() ? (
+              <div className="border-t pt-4">
+                <MathContent content={content} />
+              </div>
+            ) : null}
 
             {videoUrl.trim() && (
               <div className="space-y-2 border-t pt-4">
-                <p className="text-sm font-semibold text-slate-900">
+                <p className="text-sm font-semibold text-foreground">
                   วิดีโอประกอบการสอน
                 </p>
                 <SafeEmbedFrame

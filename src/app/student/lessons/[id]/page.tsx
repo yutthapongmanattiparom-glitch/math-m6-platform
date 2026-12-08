@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, MonitorPlay, Video } from "lucide-react";
-import { GraphEmbedViewer } from "@/components/lessons/graph-embed-viewer";
+import { ArrowLeft, Paperclip, Video } from "lucide-react";
+import { LessonAttachmentsViewer } from "@/components/lessons/lesson-attachments-viewer";
 import { SafeEmbedFrame } from "@/components/lessons/safe-embed-frame";
 import { MathContent } from "@/components/math/math-content";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { parseInteractiveEmbeds } from "@/lib/math/graph-embed";
+import { parseLessonAttachments } from "@/lib/lessons/lesson-attachments";
 import { createClient } from "@/lib/supabase/server";
 
 interface StudentLessonDetailPageProps {
@@ -39,10 +39,8 @@ export default async function StudentLessonDetailPage({
     .eq("id", lesson.topic_id)
     .maybeSingle();
 
-  const graphEmbeds = parseInteractiveEmbeds(
-    lesson.interactive_embeds_json,
-    lesson.interactive_embed_url
-  );
+  const attachments = parseLessonAttachments(lesson.interactive_embeds_json);
+  const hasTextContent = Boolean(lesson.content_md_latex?.trim());
 
   return (
     <div className="space-y-6">
@@ -78,29 +76,27 @@ export default async function StudentLessonDetailPage({
         </h1>
       </div>
 
-      <Card>
-        <CardContent className="pt-6 sm:px-8 sm:py-8">
-          <MathContent
-            content={lesson.content_md_latex}
-            className="text-base leading-relaxed sm:text-lg"
-          />
-        </CardContent>
-      </Card>
-
-      {graphEmbeds.length > 0 ? (
+      {attachments.length > 0 ? (
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-lg">
-              <MonitorPlay className="h-5 w-5 text-primary" />
-              <span>
-                กราฟโต้ตอบ (Interactive Graph) ({graphEmbeds.length} รายการ)
-              </span>
+              <Paperclip className="h-5 w-5 text-primary" />
+              <span>เนื้อหาและสื่อประกอบบทเรียน ({attachments.length} รายการ)</span>
             </CardTitle>
           </CardHeader>
-          <CardContent className="space-y-4">
-            {graphEmbeds.map((embed) => (
-              <GraphEmbedViewer key={embed.id} embed={embed} />
-            ))}
+          <CardContent>
+            <LessonAttachmentsViewer attachments={attachments} />
+          </CardContent>
+        </Card>
+      ) : null}
+
+      {hasTextContent ? (
+        <Card>
+          <CardContent className="pt-6 sm:px-8 sm:py-8">
+            <MathContent
+              content={lesson.content_md_latex}
+              className="text-base leading-relaxed sm:text-lg"
+            />
           </CardContent>
         </Card>
       ) : null}

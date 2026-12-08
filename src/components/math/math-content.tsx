@@ -71,7 +71,9 @@ function renderInlineText(text: string, keyPrefix: string): React.ReactNode[] {
 
   const flushBuffer = () => {
     if (buffer.length > 0) {
-      nodes.push(renderBoldSegments(buffer, `${keyPrefix}-b-${tokenIndex++}`));
+      nodes.push(
+        renderBoldAndImageSegments(buffer, `${keyPrefix}-b-${tokenIndex++}`)
+      );
       buffer = "";
     }
   };
@@ -126,13 +128,54 @@ function renderInlineText(text: string, keyPrefix: string): React.ReactNode[] {
   return nodes;
 }
 
-function renderBoldSegments(text: string, keyPrefix: string): React.ReactNode {
-  const parts = text.split(/(\*\*[^*]+\*\*)/g);
+function isSafeImageSrc(rawUrl: string): boolean {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return false;
+  if (
+    trimmed.startsWith("/api/lessons/files/") ||
+    trimmed.startsWith("/images/")
+  ) {
+    return true;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
+}
+
+const STANDALONE_IMAGE_RE = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
+
+function renderBoldAndImageSegments(
+  text: string,
+  keyPrefix: string
+): React.ReactNode {
+  const parts = text.split(/(!\[[^\]]*\]\([^)\s]+\)|\*\*[^*]+\*\*)/g);
   if (parts.length === 1) {
     return text;
   }
 
   return parts.map((part, idx) => {
+    const imgMatch = STANDALONE_IMAGE_RE.exec(part);
+    if (imgMatch) {
+      const alt = (imgMatch[1] ?? "").trim();
+      const src = (imgMatch[2] ?? "").trim();
+      if (isSafeImageSrc(src)) {
+        return (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            key={`${keyPrefix}-img-${idx}`}
+            src={src}
+            alt={alt || "รูปภาพประกอบบทเรียน"}
+            loading="lazy"
+            className="my-2 inline-block max-h-[420px] max-w-full rounded-xl border border-border bg-white object-contain shadow-xs"
+          />
+        );
+      }
+      return <React.Fragment key={`${keyPrefix}-${idx}`}>{part}</React.Fragment>;
+    }
+
     if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
       return (
         <strong key={`${keyPrefix}-${idx}`} className="font-semibold">
@@ -178,6 +221,35 @@ function renderMarkdownLines(text: string, blockKey: string): React.ReactNode[] 
         <hr key={`${blockKey}-hr-${index}`} className="my-4 border-border" />
       );
       return;
+    }
+
+    const standaloneImg = STANDALONE_IMAGE_RE.exec(trimmed);
+    if (standaloneImg) {
+      const alt = (standaloneImg[1] ?? "").trim();
+      const src = (standaloneImg[2] ?? "").trim();
+      if (isSafeImageSrc(src)) {
+        flushList(index);
+        elements.push(
+          <figure
+            key={`${blockKey}-fig-${index}`}
+            className="my-4 flex flex-col items-center gap-2"
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={src}
+              alt={alt || "รูปภาพประกอบบทเรียน"}
+              loading="lazy"
+              className="max-h-[520px] w-auto max-w-full rounded-xl border border-border bg-white object-contain shadow-xs"
+            />
+            {alt ? (
+              <figcaption className="text-center text-xs text-muted-foreground">
+                {alt}
+              </figcaption>
+            ) : null}
+          </figure>
+        );
+        return;
+      }
     }
 
     if (trimmed.startsWith("### ")) {

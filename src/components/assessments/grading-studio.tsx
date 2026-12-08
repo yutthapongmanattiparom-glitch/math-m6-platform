@@ -482,9 +482,9 @@ export function GradingStudio({
   const currentFileId = imageKeys[activeImageIdx] ?? imageKeys[0];
 
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
+    <div className="grid min-w-0 gap-5 lg:grid-cols-12">
       {/* Student list sidebar */}
-      <Card className="lg:col-span-3">
+      <Card className="min-w-0 lg:col-span-3">
         <CardHeader className="space-y-3 pb-3">
           <CardTitle className="text-base">
             รายชื่อผู้ส่ง ({submissions.length} คน)
@@ -502,7 +502,7 @@ export function GradingStudio({
                 type="button"
                 size="sm"
                 variant={filter === tab.key ? "default" : "outline"}
-                className="h-7 px-2.5 text-xs"
+                className="h-8 px-2.5 text-[13px]"
                 onClick={() => setFilter(tab.key)}
               >
                 {tab.label}
@@ -512,7 +512,7 @@ export function GradingStudio({
         </CardHeader>
         <CardContent className="max-h-[70vh] space-y-1.5 overflow-y-auto">
           {filteredSubmissions.length === 0 ? (
-            <p className="py-6 text-center text-xs text-muted-foreground">
+            <p className="py-6 text-center text-sm text-muted-foreground">
               ไม่มีรายการในหมวดนี้
             </p>
           ) : (
@@ -532,7 +532,7 @@ export function GradingStudio({
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-sm font-medium">
+                    <span className="truncate text-[15px] font-medium">
                       {sub.seatNo ? `${sub.seatNo}. ` : ""}
                       {sub.fullName}
                     </span>
@@ -542,7 +542,7 @@ export function GradingStudio({
                       <Clock className="h-4 w-4 shrink-0 text-amber-600" />
                     )}
                   </div>
-                  <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
+                  <div className="mt-1 flex items-center justify-between text-[13px] text-muted-foreground">
                     <span>{sub.status === "verified" ? "ตรวจแล้ว" : "รอตรวจ"}</span>
                     <span>
                       {sub.totalScore} / {sub.maxPossibleScore}
@@ -556,7 +556,7 @@ export function GradingStudio({
       </Card>
 
       {/* Split-screen grading area */}
-      <div className="space-y-4 lg:col-span-9">
+      <div className="min-w-0 space-y-4 lg:col-span-9">
         {questions.length > 1 ? (
           <div className="flex flex-wrap gap-2">
             {questions.map((q) => (
@@ -578,9 +578,9 @@ export function GradingStudio({
         ) : null}
 
         {activeSubmission && activeQuestion ? (
-          <div className="grid gap-4 xl:grid-cols-12">
+          <div className="grid min-w-0 gap-5 xl:grid-cols-12">
             {/* Left: Prompt + Student Answer & Image Viewer */}
-            <Card className="xl:col-span-7">
+            <Card className="min-w-0 overflow-x-auto xl:col-span-7">
               <CardHeader className="pb-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <CardTitle className="text-base">
@@ -603,7 +603,7 @@ export function GradingStudio({
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="rounded-lg border bg-slate-50/70 p-3">
-                  <p className="mb-1.5 text-xs font-medium text-muted-foreground">
+                  <p className="mb-1.5 text-sm font-medium text-muted-foreground">
                     โจทย์:
                   </p>
                   <MathContent content={activeQuestion.promptLatex} />
@@ -611,7 +611,7 @@ export function GradingStudio({
 
                 {activeAnswer?.textLatex ? (
                   <div className="rounded-lg border p-3">
-                    <p className="mb-1 text-xs font-medium text-muted-foreground">
+                    <p className="mb-1 text-sm font-medium text-muted-foreground">
                       คำตอบที่นักเรียนพิมพ์:
                     </p>
                     <p className="whitespace-pre-wrap text-sm">
@@ -672,7 +672,7 @@ export function GradingStudio({
             </Card>
 
             {/* Right: Rubric & Score Form + AI Co-pilot */}
-            <Card className="xl:col-span-5">
+            <Card className="min-w-0 overflow-x-auto xl:col-span-5">
               <CardHeader className="pb-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <CardTitle className="text-base">ให้คะแนนและข้อเสนอแนะ</CardTitle>
@@ -701,7 +701,7 @@ export function GradingStudio({
                 </div>
 
                 {/* Batch AI Draft Assistant */}
-                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-secondary/40 px-2.5 py-1.5 text-xs">
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/70 bg-secondary/40 px-3 py-2 text-[13px]">
                   {batchProgress ? (
                     <>
                       <span className="inline-flex items-center gap-1.5 font-medium tabular-nums text-primary">
@@ -712,7 +712,7 @@ export function GradingStudio({
                         type="button"
                         size="sm"
                         variant="outline"
-                        className="h-6 px-2 text-[11px] text-destructive"
+                        className="h-7 px-2.5 text-xs text-destructive"
                         onClick={() => {
                           stopBatchRef.current = true;
                         }}
@@ -730,11 +730,11 @@ export function GradingStudio({
                         type="button"
                         size="sm"
                         variant="ghost"
-                        className="h-6 px-2 text-[11px] text-primary hover:text-primary"
+                        className="h-7 px-2.5 text-xs text-primary hover:text-primary"
                         disabled={isAiGrading}
                         onClick={() => void handleRunAiBatchRemaining()}
                       >
-                        <Sparkles className="h-3 w-3" />
+                        <Sparkles className="h-3.5 w-3.5" />
                         AI ช่วยตรวจร่างข้อที่เหลือ
                       </Button>
                     </>
@@ -744,7 +744,7 @@ export function GradingStudio({
               <CardContent className="space-y-4">
                 {aiError ? (
                   <Alert variant="destructive">
-                    <p className="text-xs">{aiError}</p>
+                    <p className="text-sm">{aiError}</p>
                   </Alert>
                 ) : null}
 
@@ -767,20 +767,20 @@ export function GradingStudio({
                           };
 
                   return (
-                    <div className="space-y-3 rounded-xl border border-primary/25 bg-[#FBF9F4] p-3.5 shadow-2xs">
+                    <div className="space-y-3 rounded-xl border border-primary/25 bg-secondary/60 p-4 shadow-2xs">
                       <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                          <Sparkles className="h-3.5 w-3.5 text-primary" />
+                        <p className="flex items-center gap-1.5 text-sm font-bold text-foreground">
+                          <Sparkles className="h-4 w-4 text-primary" />
                           ผลวิเคราะห์จาก AI (ร่าง — รอครูยืนยัน)
                         </p>
-                        <Badge variant="outline" className={cn("text-[11px]", confMeta.cls)}>
+                        <Badge variant="outline" className={cn("text-xs", confMeta.cls)}>
                           {confMeta.label}
                         </Badge>
                       </div>
 
                       {draft.warning ? (
-                        <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 text-xs text-amber-900">
-                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                        <div className="flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2.5 text-[13px] text-amber-900">
+                          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
                           <span>{draft.warning}</span>
                         </div>
                       ) : null}
@@ -790,17 +790,17 @@ export function GradingStudio({
                         <button
                           type="button"
                           onClick={() => setShowTranscription((v) => !v)}
-                          className="flex w-full cursor-pointer items-center justify-between px-3 py-2 text-left text-xs font-semibold text-foreground"
+                          className="flex w-full cursor-pointer items-center justify-between px-3 py-2.5 text-left text-[13px] font-semibold text-foreground"
                         >
                           <span>วิธีทำที่ AI แกะจากลายมือนักเรียน</span>
                           {showTranscription ? (
-                            <ChevronUp className="h-3.5 w-3.5 text-muted-foreground" />
+                            <ChevronUp className="h-4 w-4 text-muted-foreground" />
                           ) : (
-                            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                            <ChevronDown className="h-4 w-4 text-muted-foreground" />
                           )}
                         </button>
                         {showTranscription ? (
-                          <div className="border-t border-border/60 px-3 py-2.5 text-xs">
+                          <div className="border-t border-border/60 px-3 py-2.5 text-sm">
                             <MathContent content={draft.transcribed_work} />
                           </div>
                         ) : null}
@@ -808,14 +808,14 @@ export function GradingStudio({
 
                       {/* Rubric reasons */}
                       {draft.rubric_scores.length > 0 ? (
-                        <div className="space-y-1.5">
-                          <p className="text-[11px] font-semibold text-muted-foreground">
+                        <div className="space-y-2">
+                          <p className="text-[13px] font-semibold text-muted-foreground">
                             คะแนนที่ AI เสนอรายเกณฑ์:
                           </p>
                           {draft.rubric_scores.map((r, rIdx) => (
                             <div
                               key={`${r.criterion_id}-${rIdx}`}
-                              className="rounded-lg border border-border/60 bg-white px-2.5 py-2 text-xs"
+                              className="rounded-lg border border-border/60 bg-white px-3 py-2.5 text-[13px]"
                             >
                               <div className="flex items-center justify-between gap-2 font-semibold">
                                 <span className="truncate">
@@ -825,7 +825,7 @@ export function GradingStudio({
                                   {r.suggested_score} / {r.max_score}
                                 </span>
                               </div>
-                              <div className="mt-1 text-[11px] text-muted-foreground">
+                              <div className="mt-1 text-[13px] text-muted-foreground">
                                 <MathContent content={r.reason} />
                               </div>
                             </div>
@@ -833,7 +833,7 @@ export function GradingStudio({
                         </div>
                       ) : null}
 
-                      <div className="rounded-lg border border-border/60 bg-white px-3 py-2 text-xs">
+                      <div className="rounded-lg border border-border/60 bg-white px-3.5 py-2.5 text-sm">
                         <p className="mb-1 font-semibold text-foreground">
                           คะแนนรวมที่เสนอ:{" "}
                           <span className="tabular-nums text-primary">
@@ -849,7 +849,7 @@ export function GradingStudio({
                         <Button
                           type="button"
                           size="sm"
-                          className="h-8 text-xs"
+                          className="h-9 text-[13px]"
                           onClick={() => handleApplyAiDraft(draft)}
                         >
                           นำคะแนนและคอมเมนต์ไปกรอกลงฟอร์ม
@@ -859,7 +859,7 @@ export function GradingStudio({
                             type="button"
                             size="sm"
                             variant="outline"
-                            className="h-8 text-xs"
+                            className="h-9 text-[13px]"
                             onClick={handleUndoAiApply}
                           >
                             <Undo2 className="h-3.5 w-3.5" />
@@ -884,15 +884,15 @@ export function GradingStudio({
                 ) : null}
 
                 {activeQuestion.gradingNotes ? (
-                  <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900">
+                  <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-sm text-amber-900">
                     <p className="mb-1 font-semibold">หมายเหตุสำหรับครูผู้ตรวจ:</p>
                     <p className="whitespace-pre-wrap">{activeQuestion.gradingNotes}</p>
                   </div>
                 ) : null}
 
                 {activeQuestion.rubricItems.length > 0 ? (
-                  <div className="space-y-2.5 rounded-lg border p-3">
-                    <p className="text-xs font-semibold text-muted-foreground">
+                  <div className="space-y-2.5 rounded-lg border p-3.5">
+                    <p className="text-[13px] font-semibold text-muted-foreground">
                       เกณฑ์คะแนนรายขั้นตอน (Rubric)
                     </p>
                     {activeQuestion.rubricItems.map((item, idx) => (
@@ -900,7 +900,7 @@ export function GradingStudio({
                         key={item.id}
                         className="flex items-start justify-between gap-2 text-sm"
                       >
-                        <div className="flex-1 text-xs">
+                        <div className="flex-1 text-sm">
                           <span className="font-medium">{idx + 1}. </span>
                           <span className="inline-block align-top">
                             <MathContent content={item.criterion} />
