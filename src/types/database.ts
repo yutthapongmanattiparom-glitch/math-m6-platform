@@ -14,6 +14,49 @@ export type LearningResourceRow =
 export type LearningResourceClassroomRow =
   Database["public"]["Tables"]["learning_resource_classrooms"]["Row"];
 
+export type AttendanceStatus = "present" | "late" | "excused" | "absent";
+export type GradeCategoryKey =
+  | "pre_midterm"
+  | "midterm"
+  | "pre_final"
+  | "final"
+  | "extra";
+export type AssignmentSubmissionType =
+  | "online_file"
+  | "online_link_text"
+  | "online_any"
+  | "offline_paper";
+export type AssignmentSubmissionStatus =
+  | "assigned"
+  | "submitted"
+  | "late"
+  | "graded"
+  | "returned"
+  | "remedial_submitted";
+export type StudentScoreSourceType =
+  | "manual"
+  | "assignment"
+  | "assessment_import"
+  | "remedial";
+export type GradeSpecialStatus = "none" | "ร" | "มส";
+
+export type ClassroomAttendanceSessionRow =
+  Database["public"]["Tables"]["classroom_attendance_sessions"]["Row"];
+export type ClassroomAttendanceRecordRow =
+  Database["public"]["Tables"]["classroom_attendance_records"]["Row"];
+export type ClassroomGradeConfigRow =
+  Database["public"]["Tables"]["classroom_grade_configs"]["Row"];
+export type ClassroomGradeItemRow =
+  Database["public"]["Tables"]["classroom_grade_items"]["Row"];
+export type ClassroomAssignmentRow =
+  Database["public"]["Tables"]["classroom_assignments"]["Row"];
+export type ClassroomAssignmentSubmissionRow =
+  Database["public"]["Tables"]["classroom_assignment_submissions"]["Row"];
+export type ClassroomStudentScoreRow =
+  Database["public"]["Tables"]["classroom_student_scores"]["Row"];
+export type ClassroomStudentGradeOverrideRow =
+  Database["public"]["Tables"]["classroom_student_grade_overrides"]["Row"];
+
 export type Json =
   | string
   | number
@@ -954,6 +997,321 @@ export type Database = {
             referencedColumns: ["id"];
           }
         ];
+      };
+      classroom_attendance_sessions: {
+        Row: {
+          id: string;
+          classroom_id: string;
+          session_date: string;
+          period_no: number;
+          topic: string | null;
+          created_by: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          classroom_id: string;
+          session_date: string;
+          period_no?: number;
+          topic?: string | null;
+          created_by: string;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          classroom_id?: string;
+          session_date?: string;
+          period_no?: number;
+          topic?: string | null;
+          created_by?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      classroom_attendance_records: {
+        Row: {
+          id: string;
+          session_id: string;
+          classroom_id: string;
+          student_id: string;
+          status: AttendanceStatus;
+          note: string | null;
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          session_id: string;
+          classroom_id: string;
+          student_id: string;
+          status: AttendanceStatus;
+          note?: string | null;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          session_id?: string;
+          classroom_id?: string;
+          student_id?: string;
+          status?: AttendanceStatus;
+          note?: string | null;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      classroom_grade_configs: {
+        Row: {
+          classroom_id: string;
+          academic_term: number;
+          academic_year: number;
+          min_attendance_percent: number;
+          late_weight: number;
+          excused_counts_as_present: boolean;
+          categories_json: Json;
+          grade_scale_json: Json;
+          show_scores_to_students: boolean;
+          updated_at: string;
+        };
+        Insert: {
+          classroom_id: string;
+          academic_term?: number;
+          academic_year?: number;
+          min_attendance_percent?: number;
+          late_weight?: number;
+          excused_counts_as_present?: boolean;
+          categories_json?: Json;
+          grade_scale_json?: Json;
+          show_scores_to_students?: boolean;
+          updated_at?: string;
+        };
+        Update: {
+          classroom_id?: string;
+          academic_term?: number;
+          academic_year?: number;
+          min_attendance_percent?: number;
+          late_weight?: number;
+          excused_counts_as_present?: boolean;
+          categories_json?: Json;
+          grade_scale_json?: Json;
+          show_scores_to_students?: boolean;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      classroom_grade_items: {
+        Row: {
+          id: string;
+          classroom_id: string;
+          category_key: GradeCategoryKey;
+          title: string;
+          max_score: number;
+          sort_order: number;
+          linked_assessment_id: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          classroom_id: string;
+          category_key: GradeCategoryKey;
+          title: string;
+          max_score?: number;
+          sort_order?: number;
+          linked_assessment_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          classroom_id?: string;
+          category_key?: GradeCategoryKey;
+          title?: string;
+          max_score?: number;
+          sort_order?: number;
+          linked_assessment_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      classroom_assignments: {
+        Row: {
+          id: string;
+          classroom_id: string;
+          grade_item_id: string | null;
+          title: string;
+          description_md: string | null;
+          due_at: string | null;
+          submission_type: AssignmentSubmissionType;
+          max_score: number;
+          allow_late: boolean;
+          allow_resubmit: boolean;
+          is_published: boolean;
+          created_by: string;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          classroom_id: string;
+          grade_item_id?: string | null;
+          title: string;
+          description_md?: string | null;
+          due_at?: string | null;
+          submission_type?: AssignmentSubmissionType;
+          max_score?: number;
+          allow_late?: boolean;
+          allow_resubmit?: boolean;
+          is_published?: boolean;
+          created_by: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          classroom_id?: string;
+          grade_item_id?: string | null;
+          title?: string;
+          description_md?: string | null;
+          due_at?: string | null;
+          submission_type?: AssignmentSubmissionType;
+          max_score?: number;
+          allow_late?: boolean;
+          allow_resubmit?: boolean;
+          is_published?: boolean;
+          created_by?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      classroom_assignment_submissions: {
+        Row: {
+          id: string;
+          assignment_id: string;
+          classroom_id: string;
+          student_id: string;
+          status: AssignmentSubmissionStatus;
+          submission_text: string | null;
+          submission_link: string | null;
+          attachments_json: Json;
+          score: number | null;
+          feedback: string | null;
+          is_remedial: boolean;
+          submitted_at: string | null;
+          graded_at: string | null;
+          graded_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          assignment_id: string;
+          classroom_id: string;
+          student_id: string;
+          status?: AssignmentSubmissionStatus;
+          submission_text?: string | null;
+          submission_link?: string | null;
+          attachments_json?: Json;
+          score?: number | null;
+          feedback?: string | null;
+          is_remedial?: boolean;
+          submitted_at?: string | null;
+          graded_at?: string | null;
+          graded_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          assignment_id?: string;
+          classroom_id?: string;
+          student_id?: string;
+          status?: AssignmentSubmissionStatus;
+          submission_text?: string | null;
+          submission_link?: string | null;
+          attachments_json?: Json;
+          score?: number | null;
+          feedback?: string | null;
+          is_remedial?: boolean;
+          submitted_at?: string | null;
+          graded_at?: string | null;
+          graded_by?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      classroom_student_scores: {
+        Row: {
+          id: string;
+          classroom_id: string;
+          grade_item_id: string;
+          student_id: string;
+          score: number | null;
+          original_score: number | null;
+          is_remedial: boolean;
+          source_type: StudentScoreSourceType;
+          note: string | null;
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          classroom_id: string;
+          grade_item_id: string;
+          student_id: string;
+          score?: number | null;
+          original_score?: number | null;
+          is_remedial?: boolean;
+          source_type?: StudentScoreSourceType;
+          note?: string | null;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          classroom_id?: string;
+          grade_item_id?: string;
+          student_id?: string;
+          score?: number | null;
+          original_score?: number | null;
+          is_remedial?: boolean;
+          source_type?: StudentScoreSourceType;
+          note?: string | null;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      classroom_student_grade_overrides: {
+        Row: {
+          id: string;
+          classroom_id: string;
+          student_id: string;
+          special_status: GradeSpecialStatus;
+          remark: string | null;
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          classroom_id: string;
+          student_id: string;
+          special_status?: GradeSpecialStatus;
+          remark?: string | null;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          classroom_id?: string;
+          student_id?: string;
+          special_status?: GradeSpecialStatus;
+          remark?: string | null;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
       };
     };
     Views: Record<string, never>;

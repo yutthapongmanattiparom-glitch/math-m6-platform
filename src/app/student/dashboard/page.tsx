@@ -1,10 +1,12 @@
-import { BookOpen, Calendar, CheckCircle2 } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, BookOpen, Calendar, CheckCircle2 } from "lucide-react";
 import {
   StudentMasteryCard,
   type StudentTopicMasteryItem,
 } from "@/components/analytics/student-mastery-card";
 import { JoinClassroomForm } from "@/components/student/join-classroom-form";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -242,10 +244,16 @@ export default async function StudentDashboardPage() {
                     </span>
                   </CardDescription>
                 </CardHeader>
-                <CardContent>
+                <CardContent className="flex items-center justify-between gap-2">
                   <p className="text-xs text-muted-foreground">
                     วันที่เข้าร่วม: {formatThaiDate(classroom.enrolledAt)}
                   </p>
+                  <Link href={`/student/classrooms/${classroom.id}`}>
+                    <Button size="sm" variant="outline">
+                      <span>เข้าห้องเรียน</span>
+                      <ArrowRight className="h-3.5 w-3.5" />
+                    </Button>
+                  </Link>
                 </CardContent>
               </Card>
             ))}
