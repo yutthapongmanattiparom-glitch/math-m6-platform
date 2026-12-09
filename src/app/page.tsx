@@ -2,12 +2,10 @@ import Link from "next/link";
 import {
   ArrowRight,
   BookOpen,
-  FileSpreadsheet,
   FolderOpen,
   GraduationCap,
-  PenTool,
 } from "lucide-react";
-import { HomeMathPreview } from "@/components/home/home-math-preview";
+import { HomeAnnouncements } from "@/components/home/home-announcements";
 import { Button } from "@/components/ui/button";
 import { MathScholarDoodle } from "@/components/ui/math-illustrations";
 import { SchoolLogo } from "@/components/ui/school-logo";
@@ -18,26 +16,28 @@ export default function HomePage() {
       {/* Top Navigation */}
       <div className="border-b border-border bg-card">
         <header className="mx-auto flex max-w-6xl items-center justify-between px-4 py-4 sm:px-6 lg:px-8">
-          <div className="flex items-center gap-3.5">
+          <div className="flex min-w-0 items-center gap-3.5">
             <SchoolLogo size="md" />
-            <div>
-              <p className="text-base font-bold tracking-tight text-foreground">
+            <div className="min-w-0">
+              <p className="text-lg font-bold tracking-tight text-foreground">
                 คณิตศาสตร์ ม.6
               </p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm text-muted-foreground">
                 โรงเรียนสวนกุหลาบวิทยาลัย ธนบุรี
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2.5">
             <Link href="/login">
-              <Button variant="outline" size="sm">
+              <Button variant="outline" size="sm" className="text-sm">
                 เข้าสู่ระบบ
               </Button>
             </Link>
             <Link href="/register">
-              <Button size="sm">ลงทะเบียนใช้งาน</Button>
+              <Button size="sm" className="text-sm">
+                ลงทะเบียนใช้งาน
+              </Button>
             </Link>
           </div>
         </header>
@@ -46,9 +46,9 @@ export default function HomePage() {
       {/* Airy Hero Section on Pure White Surface */}
       <section className="bg-card">
         <div className="mx-auto grid max-w-6xl items-center gap-12 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:gap-14 lg:py-20 lg:px-8">
-          <div className="space-y-6 lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-accent px-3.5 py-1 text-xs font-medium text-accent-foreground">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#0284C7]" />
+          <div className="min-w-0 space-y-6 lg:col-span-7">
+            <div className="inline-flex items-center gap-2 rounded-full border border-primary/20 bg-accent px-4 py-1.5 text-sm font-medium text-accent-foreground">
+              <span className="h-2 w-2 shrink-0 rounded-full bg-[#0284C7]" />
               กลุ่มสาระการเรียนรู้คณิตศาสตร์ • หลักสูตรแกนกลางฯ สสวท.
             </div>
 
@@ -56,7 +56,7 @@ export default function HomePage() {
               ระบบห้องเรียน บทเรียนสมการ และประเมินผลคณิตศาสตร์ ม.6
             </h1>
 
-            <p className="max-w-xl text-base leading-relaxed text-muted-foreground">
+            <p className="max-w-xl text-base leading-relaxed text-muted-foreground sm:text-[17px]">
               พื้นที่เรียนรู้ที่โปร่งโล่ง สบายตา เหมาะกับการอ่านสัญลักษณ์ทางคณิตศาสตร์
               รองรับการสอนหน้าชั้นเรียน คลังเอกสารและข้อสอบเพิ่มประสบการณ์
               การสอบปรนัย–อัตนัยพร้อมผู้ช่วยตรวจ และการซ้อมสอบ A-Level สำหรับนักเรียนโรงเรียนสวนกุหลาบวิทยาลัย ธนบุรี
@@ -64,13 +64,13 @@ export default function HomePage() {
 
             <div className="flex flex-wrap items-center gap-3 pt-1">
               <Link href="/login">
-                <Button size="lg" className="gap-2">
+                <Button size="lg" className="gap-2 text-base">
                   <span>เข้าสู่ระบบ</span>
                   <ArrowRight className="h-4 w-4" />
                 </Button>
               </Link>
               <Link href="/register">
-                <Button variant="outline" size="lg">
+                <Button variant="outline" size="lg" className="text-base">
                   ลงทะเบียนใช้งาน
                 </Button>
               </Link>
@@ -78,17 +78,17 @@ export default function HomePage() {
 
             {/* Orderly minimalist highlights row + transparent line-art doodle */}
             <div className="flex flex-wrap items-end justify-between gap-6 border-t border-border/80 pt-6">
-              <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 text-xs font-medium text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 text-sm font-medium text-muted-foreground">
                 <span className="inline-flex items-center gap-1.5">
-                  <BookOpen className="h-3.5 w-3.5 text-primary" />
+                  <BookOpen className="h-4 w-4 text-primary" />
                   KaTeX &amp; กราฟโต้ตอบ
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <FolderOpen className="h-3.5 w-3.5 text-primary" />
+                  <FolderOpen className="h-4 w-4 text-primary" />
                   คลังเอกสารและข้อสอบ
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <GraduationCap className="h-3.5 w-3.5 text-primary" />
+                  <GraduationCap className="h-4 w-4 text-primary" />
                   โหมดซ้อมสอบ A-Level
                 </span>
               </div>
@@ -97,78 +97,33 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="lg:col-span-5">
-            <HomeMathPreview />
+          <div className="min-w-0 lg:col-span-5">
+            <HomeAnnouncements />
           </div>
         </div>
       </section>
 
-      {/* Cool Slate Alternating Band for Workflow Strip */}
+      {/* Reserved Landing Page Interactive Slot (replacing legacy 01–03 cards) */}
       <section
-        aria-label="โครงสร้างการเรียนรู้และการวัดผล"
+        id="landing-interactive-slot"
+        aria-label="พื้นที่จองสำหรับ Landing Page ในอนาคต"
         className="border-y border-border bg-background py-14"
       >
-        <div className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8">
-          <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-sm">
-            <div className="grid divide-y divide-border md:grid-cols-3 md:divide-x md:divide-y-0">
-              <div className="space-y-3 p-7">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-primary">
-                    <BookOpen className="h-4 w-4" />
-                  </span>
-                  <span className="font-mono text-xs font-semibold text-muted-foreground">
-                    01
-                  </span>
-                </div>
-                <h2 className="text-base font-semibold text-foreground">
-                  บทเรียน กราฟโต้ตอบ และคลังเอกสาร
-                </h2>
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  แสดงสมการ KaTeX คมชัดทั้งพื้นฐานและเพิ่มเติม รองรับสื่อกราฟ Desmos / GeoGebra โหมดนำเสนอหน้าห้อง และคลังชีทสรุปพร้อมข้อสอบเพิ่มประสบการณ์
-                </p>
-              </div>
-
-              <div className="space-y-3 p-7">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-primary">
-                    <PenTool className="h-4 w-4" />
-                  </span>
-                  <span className="font-mono text-xs font-semibold text-muted-foreground">
-                    02
-                  </span>
-                </div>
-                <h2 className="text-base font-semibold text-foreground">
-                  สอบปรนัย–อัตนัยและตรวจตาม Rubric
-                </h2>
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  บันทึกร่างคำตอบในเครื่องอัตโนมัติ แนบรูปถ่ายลายมือวิธีทำเข้าคลังโรงเรียน และตรวจให้คะแนนรายขั้นตอนพร้อมผู้ช่วยวิเคราะห์คำตอบ
-                </p>
-              </div>
-
-              <div className="space-y-3 p-7">
-                <div className="flex items-center justify-between">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-primary">
-                    <FileSpreadsheet className="h-4 w-4" />
-                  </span>
-                  <span className="font-mono text-xs font-semibold text-muted-foreground">
-                    03
-                  </span>
-                </div>
-                <h2 className="text-base font-semibold text-foreground">
-                  ซ้อมสอบ A-Level และส่งออก ปพ.5
-                </h2>
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  ฝึกทำข้อสอบจับเวลา ทบทวนจุดอ่อนรายบทจากคลังข้อผิด และส่งออกตารางคะแนนภาษาไทยสำหรับกรอก ปพ.5 ได้อย่างเป็นระเบียบ
-                </p>
-              </div>
-            </div>
+        <div className="mx-auto min-w-0 max-w-6xl px-4 sm:px-6 lg:px-8">
+          <div className="flex min-h-[260px] min-w-0 flex-col items-center justify-center rounded-2xl border border-dashed border-border bg-card/70 px-6 py-12 text-center">
+            <span className="inline-flex items-center rounded-full border border-border bg-secondary px-3.5 py-1 text-sm font-medium text-muted-foreground">
+              Reserved Landing Section
+            </span>
+            <p className="mt-3 text-base font-medium text-muted-foreground">
+              พื้นที่ว่างสำหรับต่อยอด Landing Page และลูกเล่น Interactive ในอนาคต
+            </p>
           </div>
         </div>
       </section>
 
       {/* Clean Minimal Footer */}
       <footer className="bg-card py-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 text-xs text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 text-sm text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
           <p className="font-medium text-foreground">
             แพลตฟอร์มการเรียนรู้คณิตศาสตร์ ม.6 • โรงเรียนสวนกุหลาบวิทยาลัย ธนบุรี
           </p>

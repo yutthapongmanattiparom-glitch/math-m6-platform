@@ -8,8 +8,13 @@ import {
   CheckCircle2,
   School,
 } from "lucide-react";
-import { ClassroomPhasePlaceholder } from "@/components/classroom/classroom-phase-placeholder";
 import { ClassroomTabs } from "@/components/classroom/classroom-tabs";
+import {
+  StudentAssignmentsClient,
+  type StudentAssignmentItem,
+} from "@/components/classroom/student-assignments-client";
+import { StudentGradebookView } from "@/components/classroom/student-gradebook-view";
+import { StudentReportPanel } from "@/components/classroom/student-report-panel";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -27,6 +32,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { parseSubmissionAttachments } from "@/lib/classroom/assignments";
 import {
   ATTENDANCE_STATUS_META,
   computeStudentAttendanceSummary,
@@ -34,9 +40,26 @@ import {
   parseClassroomTab,
   type AttendanceConfigParams,
 } from "@/lib/classroom/attendance";
+import {
+  DEFAULT_GRADE_CATEGORIES,
+  DEFAULT_GRADE_SCALE,
+  parseGradeCategories,
+  parseGradeScale,
+  type ClassroomGradeConfigModel,
+  type GradeItemModel,
+  type StudentGradeOverrideModel,
+  type StudentScoreModel,
+} from "@/lib/classroom/gradebook";
 import { createClient } from "@/lib/supabase/server";
 import { cn, formatThaiDate } from "@/lib/utils";
-import type { AttendanceStatus } from "@/types/database";
+import type {
+  AssignmentSubmissionStatus,
+  AssignmentSubmissionType,
+  AttendanceStatus,
+  GradeCategoryKey,
+  GradeSpecialStatus,
+  StudentScoreSourceType,
+} from "@/types/database";
 
 export const dynamic = "force-dynamic";
 
@@ -94,14 +117,25 @@ export default async function StudentClassroomDetailPage({
 
   const [
     { data: classroom },
+    { data: myProfile },
     { data: sessionsData },
     { data: recordsData },
     { data: gradeConfigData },
+    { data: assignmentsData },
+    { data: mySubsData },
+    { data: gradeItemsData },
+    { data: myScoresData },
+    { data: myOverrideData },
   ] = await Promise.all([
     supabase
       .from("classrooms")
-      .select("id, name, academic_year, semester, teacher_id")
+      .select("id, name, academic_year, semester, teacher_id, school_id")
       .eq("id", id)
+      .maybeSingle(),
+    supabase
+      .from("profiles")
+      .select("full_name, student_no, classroom_seat_no")
+      .eq("id", user.id)
       .maybeSingle(),
     supabase
       .from("classroom_attendance_sessions")
@@ -116,14 +150,54 @@ export default async function StudentClassroomDetailPage({
       .eq("student_id", user.id),
     supabase
       .from("classroom_grade_configs")
-      .select("min_attendance_percent, late_weight, excused_counts_as_present")
+      .select("*")
       .eq("classroom_id", id)
+      .maybeSingle(),
+    supabase
+      .from("classroom_assignments")
+      .select(
+        "id, title, description_md, due_at, submission_type, max_score, allow_late, allow_resubmit"
+      )
+      .eq("classroom_id", id)
+      .eq("is_published", true)
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("classroom_assignment_submissions")
+      .select(
+        "assignment_id, status, submission_text, submission_link, attachments_json, score, feedback, is_remedial, submitted_at"
+      )
+      .eq("classroom_id", id)
+      .eq("student_id", user.id),
+    supabase
+      .from("classroom_grade_items")
+      .select("id, category_key, title, max_score, sort_order, linked_assessment_id")
+      .eq("classroom_id", id)
+      .order("sort_order", { ascending: true }),
+    supabase
+      .from("classroom_student_scores")
+      .select(
+        "grade_item_id, student_id, score, original_score, is_remedial, source_type, note"
+      )
+      .eq("classroom_id", id)
+      .eq("student_id", user.id),
+    supabase
+      .from("classroom_student_grade_overrides")
+      .select("student_id, special_status, remark")
+      .eq("classroom_id", id)
+      .eq("student_id", user.id)
       .maybeSingle(),
   ]);
 
   if (!classroom) {
     notFound();
   }
+
+  const { data: schoolData } = await supabase
+    .from("schools")
+    .select("name")
+    .eq("id", classroom.school_id)
+    .maybeSingle();
+  const schoolName = schoolData?.name ?? "โรงเรียนสวนกุหลาบวิทยาลัย ธนบุรี";
 
   const attendanceConfig: AttendanceConfigParams = gradeConfigData
     ? {
@@ -153,6 +227,99 @@ export default async function StudentClassroomDetailPage({
     myStatuses,
     attendanceConfig
   );
+
+  const mySubByAssignment = new Map(
+    (mySubsData ?? []).map((s) => [s.assignment_id, s])
+  );
+
+  const studentAssignments: StudentAssignmentItem[] = (
+    assignmentsData ?? []
+  ).map((a) => {
+    const sub = mySubByAssignment.get(a.id);
+    return {
+      id: a.id,
+      title: a.title,
+      descriptionMd: a.description_md,
+      dueAt: a.due_at,
+      submissionType: a.submission_type as AssignmentSubmissionType,
+      maxScore: Number(a.max_score),
+      allowLate: Boolean(a.allow_late),
+      allowResubmit: Boolean(a.allow_resubmit),
+      submission: sub
+        ? {
+            status: sub.status as AssignmentSubmissionStatus,
+            submissionText: sub.submission_text,
+            submissionLink: sub.submission_link,
+            attachments: parseSubmissionAttachments(sub.attachments_json),
+            score:
+              sub.score !== null && sub.score !== undefined
+                ? Number(sub.score)
+                : null,
+            feedback: sub.feedback,
+            isRemedial: Boolean(sub.is_remedial),
+            submittedAt: sub.submitted_at,
+          }
+        : null,
+    };
+  });
+
+  const gradebookConfig: ClassroomGradeConfigModel = gradeConfigData
+    ? {
+        academicTerm: Number(gradeConfigData.academic_term ?? classroom.semester),
+        academicYear: Number(
+          gradeConfigData.academic_year ?? classroom.academic_year
+        ),
+        minAttendancePercent: Number(gradeConfigData.min_attendance_percent),
+        lateWeight: Number(gradeConfigData.late_weight),
+        excusedCountsAsPresent: Boolean(
+          gradeConfigData.excused_counts_as_present
+        ),
+        categories: parseGradeCategories(gradeConfigData.categories_json),
+        gradeScale: parseGradeScale(gradeConfigData.grade_scale_json),
+        showScoresToStudents: Boolean(gradeConfigData.show_scores_to_students),
+      }
+    : {
+        academicTerm: classroom.semester,
+        academicYear: classroom.academic_year,
+        minAttendancePercent: 80,
+        lateWeight: 1.0,
+        excusedCountsAsPresent: true,
+        categories: DEFAULT_GRADE_CATEGORIES,
+        gradeScale: DEFAULT_GRADE_SCALE,
+        showScoresToStudents: true,
+      };
+
+  const gradebookItems: GradeItemModel[] = (gradeItemsData ?? []).map((g) => ({
+    id: g.id,
+    categoryKey: g.category_key as GradeCategoryKey,
+    title: g.title,
+    maxScore: Number(g.max_score),
+    sortOrder: Number(g.sort_order ?? 0),
+    linkedAssessmentId: g.linked_assessment_id,
+  }));
+
+  const myGradebookScores: StudentScoreModel[] = (myScoresData ?? []).map(
+    (s) => ({
+      gradeItemId: s.grade_item_id,
+      studentId: s.student_id,
+      score: s.score !== null && s.score !== undefined ? Number(s.score) : null,
+      originalScore:
+        s.original_score !== null && s.original_score !== undefined
+          ? Number(s.original_score)
+          : null,
+      isRemedial: Boolean(s.is_remedial),
+      sourceType: s.source_type as StudentScoreSourceType,
+      note: s.note,
+    })
+  );
+
+  const myOverride: StudentGradeOverrideModel | null = myOverrideData
+    ? {
+        studentId: myOverrideData.student_id,
+        specialStatus: myOverrideData.special_status as GradeSpecialStatus,
+        remark: myOverrideData.remark,
+      }
+    : null;
 
   return (
     <div className="space-y-6">
@@ -478,15 +645,43 @@ export default async function StudentClassroomDetailPage({
         </div>
       ) : null}
 
-      {/* Tabs 3, 4, 5 */}
+      {/* Tab 3: Student Assignments (Phase 2) */}
       {activeTab === "assignments" ? (
-        <ClassroomPhasePlaceholder tab="assignments" role="student" />
+        <StudentAssignmentsClient
+          classroomId={classroom.id}
+          assignments={studentAssignments}
+        />
       ) : null}
+
+      {/* Tab 4: Student Gradebook (Phase 3) */}
       {activeTab === "gradebook" ? (
-        <ClassroomPhasePlaceholder tab="gradebook" role="student" />
+        <StudentGradebookView
+          studentId={user.id}
+          config={gradebookConfig}
+          items={gradebookItems}
+          scores={myGradebookScores}
+          override={myOverride}
+          attendancePercent={summary.attendancePercent}
+        />
       ) : null}
+
+      {/* Tab 5: Student Report & PDF Print (Phase 4) */}
       {activeTab === "reports" ? (
-        <ClassroomPhasePlaceholder tab="reports" role="student" />
+        <StudentReportPanel
+          schoolName={schoolName}
+          classroomName={classroom.name}
+          semester={classroom.semester}
+          academicYear={classroom.academic_year}
+          studentName={myProfile?.full_name ?? "นักเรียน"}
+          studentNo={myProfile?.student_no ?? null}
+          seatNo={enrollment.seat_no ?? myProfile?.classroom_seat_no ?? null}
+          studentId={user.id}
+          config={gradebookConfig}
+          items={gradebookItems}
+          scores={myGradebookScores}
+          override={myOverride}
+          attendance={summary}
+        />
       ) : null}
     </div>
   );
