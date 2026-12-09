@@ -7,6 +7,7 @@ import {
   Award,
   BarChart3,
   BookOpen,
+  CalendarRange,
   ChevronDown,
   ClipboardList,
   FileQuestion,
@@ -74,6 +75,13 @@ export function DashboardHeader({
               active:
                 pathname.startsWith("/teacher/dashboard") ||
                 pathname.startsWith("/teacher/classrooms"),
+              badgeCount: 0,
+            },
+            {
+              href: "/teacher/teaching-hub",
+              label: "บริหารจัดการงานสอน",
+              icon: CalendarRange,
+              active: pathname.startsWith("/teacher/teaching-hub"),
               badgeCount: 0,
             },
             {

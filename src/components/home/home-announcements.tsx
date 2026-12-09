@@ -4,11 +4,17 @@ import {
   BookOpen,
   CalendarDays,
   ClipboardCheck,
+  ExternalLink,
   Megaphone,
   Users,
 } from "lucide-react";
 import { MathContent } from "@/components/math/math-content";
 import { SchoolLogo } from "@/components/ui/school-logo";
+import {
+  CALENDAR_CATEGORY_META,
+  formatThaiShortDate,
+  type TeachingCalendarEventRow,
+} from "@/lib/teaching-hub/constants";
 import { cn } from "@/lib/utils";
 
 interface AnnouncementItem {
@@ -20,9 +26,10 @@ interface AnnouncementItem {
   summary: string;
   href: string;
   linkLabel: string;
+  isExternal?: boolean;
 }
 
-const ANNOUNCEMENTS: AnnouncementItem[] = [
+const FALLBACK_ANNOUNCEMENTS: AnnouncementItem[] = [
   {
     id: "classroom-open",
     category: "ห้องเรียน",
@@ -61,7 +68,48 @@ const ANNOUNCEMENTS: AnnouncementItem[] = [
   },
 ];
 
-export function HomeAnnouncements() {
+function mapEventToAnnouncement(ev: TeachingCalendarEventRow): AnnouncementItem {
+  const meta = CALENDAR_CATEGORY_META[ev.category];
+  const rawUrl = ev.related_url?.trim() || "";
+  const isExternal =
+    rawUrl.startsWith("https://") || rawUrl.startsWith("http://");
+  const isInternal = rawUrl.startsWith("/") && !rawUrl.startsWith("//");
+  const href = isExternal || isInternal ? rawUrl : "/student/dashboard";
+
+  const dateLabel =
+    ev.end_date && ev.end_date !== ev.start_date
+      ? `${formatThaiShortDate(ev.start_date)} – ${formatThaiShortDate(ev.end_date)}`
+      : formatThaiShortDate(ev.start_date);
+
+  return {
+    id: ev.id,
+    category: ev.announcement_badge?.trim() || meta.label,
+    categoryClassName: meta.badgeClass,
+    dateLabel,
+    title: ev.title,
+    summary: ev.description?.trim() || "รายละเอียดเพิ่มเติมในระบบห้องเรียนคณิตศาสตร์ ม.6",
+    href,
+    linkLabel: isExternal
+      ? "เปิดลิงก์ที่เกี่ยวข้อง"
+      : isInternal
+        ? "ดูรายละเอียดเพิ่มเติม"
+        : "เข้าสู่ระบบเพื่อดูรายละเอียด",
+    isExternal,
+  };
+}
+
+interface HomeAnnouncementsProps {
+  publishedEvents?: TeachingCalendarEventRow[];
+}
+
+export function HomeAnnouncements({
+  publishedEvents = [],
+}: HomeAnnouncementsProps) {
+  const items: AnnouncementItem[] =
+    publishedEvents.length > 0
+      ? publishedEvents.slice(0, 4).map(mapEventToAnnouncement)
+      : FALLBACK_ANNOUNCEMENTS;
+
   return (
     <section
       id="home-announcements"
@@ -90,7 +138,7 @@ export function HomeAnnouncements() {
 
       {/* Announcements List */}
       <div className="divide-y divide-border/80">
-        {ANNOUNCEMENTS.map((item) => (
+        {items.map((item) => (
           <article
             key={item.id}
             className="min-w-0 px-5 py-4 transition-colors hover:bg-background/70"
@@ -119,13 +167,25 @@ export function HomeAnnouncements() {
             </div>
 
             <div className="mt-2.5">
-              <Link
-                href={item.href}
-                className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1E40AF] transition-colors hover:text-[#1D4ED8] hover:underline"
-              >
-                <span>{item.linkLabel}</span>
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
+              {item.isExternal ? (
+                <a
+                  href={item.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1E40AF] transition-colors hover:text-[#1D4ED8] hover:underline"
+                >
+                  <span>{item.linkLabel}</span>
+                  <ExternalLink className="h-3.5 w-3.5" />
+                </a>
+              ) : (
+                <Link
+                  href={item.href}
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1E40AF] transition-colors hover:text-[#1D4ED8] hover:underline"
+                >
+                  <span>{item.linkLabel}</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              )}
             </div>
           </article>
         ))}

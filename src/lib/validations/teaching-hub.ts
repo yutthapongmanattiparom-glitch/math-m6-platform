@@ -1,0 +1,138 @@
+import { z } from "zod";
+
+const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const TIME_RE = /^\d{2}:\d{2}(:\d{2})?$/;
+
+function isSafeLinkOrPath(value: string): boolean {
+  if (value.startsWith("/")) {
+    return !value.startsWith("//");
+  }
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+const optionalTrimmed = (maxLen: number) =>
+  z
+    .string()
+    .trim()
+    .max(maxLen, `ข้อความต้องไม่เกิน ${maxLen} ตัวอักษร`)
+    .optional()
+    .transform((v) => (v && v.length > 0 ? v : null));
+
+const optionalUuid = z
+  .string()
+  .trim()
+  .optional()
+  .refine(
+    (v) =>
+      !v ||
+      v.length === 0 ||
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v),
+    { message: "รหัสอ้างอิงไม่ถูกต้อง" }
+  )
+  .transform((v) => (v && v.length > 0 ? v : null));
+
+export const upsertTimetableSlotSchema = z.object({
+  teacher_id: optionalUuid,
+  academic_term: z.string().trim().min(3, "กรุณาระบุภาคเรียน").max(20),
+  day_of_week: z.coerce.number().int().min(1).max(5),
+  period_no: z.coerce.number().int().min(1).max(10),
+  subject_code: optionalTrimmed(40),
+  subject_name: z
+    .string()
+    .trim()
+    .min(1, "กรุณาระบุชื่อวิชาหรือกิจกรรม")
+    .max(160),
+  room_label: optionalTrimmed(80),
+  building_room: optionalTrimmed(60),
+  slot_type: z.enum(["teaching", "activity", "duty"]).default("teaching"),
+  classroom_id: optionalUuid,
+  color_tag: optionalTrimmed(30),
+});
+
+export const copyTimetableTermSchema = z.object({
+  source_term: z.string().trim().min(3).max(20),
+  target_term: z.string().trim().min(3).max(20),
+  overwrite: z.boolean().default(false),
+});
+
+export const upsertLessonPacingNoteSchema = z.object({
+  id: optionalUuid,
+  classroom_id: optionalUuid,
+  room_label: z.string().trim().min(1, "กรุณาระบุห้องเรียน").max(100),
+  subject_code: optionalTrimmed(40),
+  academic_term: z.string().trim().min(3).max(20),
+  last_topic_note: z
+    .string()
+    .trim()
+    .min(1, "กรุณาระบุจุดที่สอนค้างไว้")
+    .max(2000),
+  next_plan_note: optionalTrimmed(2000),
+  taught_at: z
+    .string()
+    .trim()
+    .refine((v) => ISO_DATE_RE.test(v), { message: "รูปแบบวันที่ไม่ถูกต้อง" }),
+});
+
+export const calendarEventSchema = z.object({
+  title: z.string().trim().min(1, "กรุณาระบุชื่อกิจกรรมหรือหัวข้อโน้ต").max(240),
+  description: optionalTrimmed(4000),
+  category: z.enum([
+    "school_event",
+    "department_event",
+    "personal_note",
+    "substitute_sync",
+  ]),
+  start_date: z
+    .string()
+    .trim()
+    .refine((v) => ISO_DATE_RE.test(v), { message: "กรุณาระบุวันที่เริ่มต้น" }),
+  end_date: z
+    .string()
+    .trim()
+    .optional()
+    .refine((v) => !v || v.length === 0 || ISO_DATE_RE.test(v), {
+      message: "รูปแบบวันที่สิ้นสุดไม่ถูกต้อง",
+    })
+    .transform((v) => (v && v.length > 0 ? v : null)),
+  start_time: z
+    .string()
+    .trim()
+    .optional()
+    .refine((v) => !v || v.length === 0 || TIME_RE.test(v), {
+      message: "รูปแบบเวลาเริ่มต้นไม่ถูกต้อง",
+    })
+    .transform((v) => (v && v.length > 0 ? v : null)),
+  end_time: z
+    .string()
+    .trim()
+    .optional()
+    .refine((v) => !v || v.length === 0 || TIME_RE.test(v), {
+      message: "รูปแบบเวลาสิ้นสุดไม่ถูกต้อง",
+    })
+    .transform((v) => (v && v.length > 0 ? v : null)),
+  is_all_day: z.boolean().default(true),
+  is_pinned_countdown: z.boolean().default(false),
+  publish_to_students: z.boolean().default(false),
+  announcement_badge: optionalTrimmed(60),
+  related_url: z
+    .string()
+    .trim()
+    .max(500)
+    .optional()
+    .refine((v) => !v || v.length === 0 || isSafeLinkOrPath(v), {
+      message: "กรุณาระบุลิงก์ที่ขึ้นต้นด้วย / หรือ https://",
+    })
+    .transform((v) => (v && v.length > 0 ? v : null)),
+});
+
+export type UpsertTimetableSlotInput = z.input<typeof upsertTimetableSlotSchema>;
+export type CopyTimetableTermInput = z.input<typeof copyTimetableTermSchema>;
+export type UpsertLessonPacingNoteInput = z.input<
+  typeof upsertLessonPacingNoteSchema
+>;
+export type CalendarEventInput = z.input<typeof calendarEventSchema>;

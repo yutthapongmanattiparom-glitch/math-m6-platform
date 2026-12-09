@@ -9,8 +9,13 @@ import { HomeAnnouncements } from "@/components/home/home-announcements";
 import { Button } from "@/components/ui/button";
 import { MathScholarDoodle } from "@/components/ui/math-illustrations";
 import { SchoolLogo } from "@/components/ui/school-logo";
+import { getPublishedHomeAnnouncements } from "@/lib/teaching-hub/hub-loader";
 
-export default function HomePage() {
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const publishedAnnouncements = await getPublishedHomeAnnouncements();
+
   return (
     <main className="min-h-screen bg-background text-foreground">
       {/* Top Navigation */}
@@ -104,7 +109,7 @@ export default function HomePage() {
           </div>
 
           <div className="min-w-0 lg:col-span-5">
-            <HomeAnnouncements />
+            <HomeAnnouncements publishedEvents={publishedAnnouncements} />
           </div>
         </div>
       </section>

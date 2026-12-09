@@ -57,6 +57,19 @@ export type ClassroomStudentScoreRow =
 export type ClassroomStudentGradeOverrideRow =
   Database["public"]["Tables"]["classroom_student_grade_overrides"]["Row"];
 
+export type TimetableSlotType = "teaching" | "activity" | "duty";
+export type CalendarEventCategory =
+  | "school_event"
+  | "department_event"
+  | "personal_note"
+  | "substitute_sync";
+export type TeacherBoardCategory =
+  | "substitute_request"
+  | "swap_request"
+  | "task_handoff"
+  | "general";
+export type TeacherBoardStatus = "open" | "claimed" | "closed";
+
 export type Json =
   | string
   | number
@@ -1455,6 +1468,258 @@ export type Database = {
           answer?: string;
           display_order?: number;
           is_visible?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      teacher_timetable_slots: {
+        Row: {
+          id: string;
+          teacher_id: string;
+          academic_term: string;
+          day_of_week: number;
+          period_no: number;
+          subject_code: string | null;
+          subject_name: string;
+          room_label: string | null;
+          building_room: string | null;
+          slot_type: TimetableSlotType;
+          classroom_id: string | null;
+          color_tag: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          teacher_id: string;
+          academic_term: string;
+          day_of_week: number;
+          period_no: number;
+          subject_code?: string | null;
+          subject_name: string;
+          room_label?: string | null;
+          building_room?: string | null;
+          slot_type?: TimetableSlotType;
+          classroom_id?: string | null;
+          color_tag?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          teacher_id?: string;
+          academic_term?: string;
+          day_of_week?: number;
+          period_no?: number;
+          subject_code?: string | null;
+          subject_name?: string;
+          room_label?: string | null;
+          building_room?: string | null;
+          slot_type?: TimetableSlotType;
+          classroom_id?: string | null;
+          color_tag?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      teacher_lesson_pacing_notes: {
+        Row: {
+          id: string;
+          teacher_id: string;
+          classroom_id: string | null;
+          room_label: string;
+          subject_code: string | null;
+          academic_term: string;
+          last_topic_note: string;
+          next_plan_note: string | null;
+          taught_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          teacher_id: string;
+          classroom_id?: string | null;
+          room_label: string;
+          subject_code?: string | null;
+          academic_term: string;
+          last_topic_note: string;
+          next_plan_note?: string | null;
+          taught_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          teacher_id?: string;
+          classroom_id?: string | null;
+          room_label?: string;
+          subject_code?: string | null;
+          academic_term?: string;
+          last_topic_note?: string;
+          next_plan_note?: string | null;
+          taught_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      teaching_calendar_events: {
+        Row: {
+          id: string;
+          created_by: string;
+          updated_by: string | null;
+          title: string;
+          description: string | null;
+          category: CalendarEventCategory;
+          start_date: string;
+          end_date: string | null;
+          start_time: string | null;
+          end_time: string | null;
+          is_all_day: boolean;
+          is_pinned_countdown: boolean;
+          publish_to_students: boolean;
+          announcement_badge: string | null;
+          related_url: string | null;
+          related_post_id: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          created_by: string;
+          updated_by?: string | null;
+          title: string;
+          description?: string | null;
+          category: CalendarEventCategory;
+          start_date: string;
+          end_date?: string | null;
+          start_time?: string | null;
+          end_time?: string | null;
+          is_all_day?: boolean;
+          is_pinned_countdown?: boolean;
+          publish_to_students?: boolean;
+          announcement_badge?: string | null;
+          related_url?: string | null;
+          related_post_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          created_by?: string;
+          updated_by?: string | null;
+          title?: string;
+          description?: string | null;
+          category?: CalendarEventCategory;
+          start_date?: string;
+          end_date?: string | null;
+          start_time?: string | null;
+          end_time?: string | null;
+          is_all_day?: boolean;
+          is_pinned_countdown?: boolean;
+          publish_to_students?: boolean;
+          announcement_badge?: string | null;
+          related_url?: string | null;
+          related_post_id?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      teacher_board_posts: {
+        Row: {
+          id: string;
+          author_id: string;
+          category: TeacherBoardCategory;
+          title: string;
+          content: string;
+          is_pinned: boolean;
+          status: TeacherBoardStatus;
+          target_date: string | null;
+          day_of_week: number | null;
+          period_no: number | null;
+          subject_code: string | null;
+          room_label: string | null;
+          building_room: string | null;
+          classroom_id: string | null;
+          lesson_id: string | null;
+          attachments: Json;
+          claimed_by: string | null;
+          claimed_at: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          author_id: string;
+          category: TeacherBoardCategory;
+          title: string;
+          content: string;
+          is_pinned?: boolean;
+          status?: TeacherBoardStatus;
+          target_date?: string | null;
+          day_of_week?: number | null;
+          period_no?: number | null;
+          subject_code?: string | null;
+          room_label?: string | null;
+          building_room?: string | null;
+          classroom_id?: string | null;
+          lesson_id?: string | null;
+          attachments?: Json;
+          claimed_by?: string | null;
+          claimed_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          author_id?: string;
+          category?: TeacherBoardCategory;
+          title?: string;
+          content?: string;
+          is_pinned?: boolean;
+          status?: TeacherBoardStatus;
+          target_date?: string | null;
+          day_of_week?: number | null;
+          period_no?: number | null;
+          subject_code?: string | null;
+          room_label?: string | null;
+          building_room?: string | null;
+          classroom_id?: string | null;
+          lesson_id?: string | null;
+          attachments?: Json;
+          claimed_by?: string | null;
+          claimed_at?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      teacher_board_comments: {
+        Row: {
+          id: string;
+          post_id: string;
+          author_id: string;
+          content: string;
+          attachments: Json;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          post_id: string;
+          author_id: string;
+          content: string;
+          attachments?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          post_id?: string;
+          author_id?: string;
+          content?: string;
+          attachments?: Json;
           created_at?: string;
           updated_at?: string;
         };
