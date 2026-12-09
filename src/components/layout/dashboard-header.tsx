@@ -13,6 +13,7 @@ import {
   FileText,
   FolderOpen,
   GraduationCap,
+  Info,
   LogOut,
   Menu,
   RotateCcw,
@@ -110,6 +111,14 @@ export function DashboardHeader({
               active: pathname.startsWith("/teacher/users"),
               badgeCount: 0,
             },
+            {
+              href: "/about",
+              label: "เกี่ยวกับเรา",
+              icon: Info,
+              active:
+                pathname === "/about" || pathname.startsWith("/admin/about"),
+              badgeCount: 0,
+            },
           ]
         : [
             {
@@ -146,6 +155,13 @@ export function DashboardHeader({
               icon: RotateCcw,
               active: pathname.startsWith("/student/mistakes"),
               badgeCount: unresolvedMistakesCount,
+            },
+            {
+              href: "/about",
+              label: "เกี่ยวกับเรา",
+              icon: Info,
+              active: pathname === "/about",
+              badgeCount: 0,
             },
           ],
     [isTeacherOrAdmin, pathname, pendingGradingCount, unresolvedMistakesCount]

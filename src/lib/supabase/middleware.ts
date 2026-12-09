@@ -52,13 +52,14 @@ export async function updateSession(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const { pathname } = request.nextUrl;
+  const isAdminRoute = pathname.startsWith("/admin");
   const isTeacherRoute = pathname.startsWith("/teacher");
   const isStudentRoute = pathname.startsWith("/student");
   const isAuthPage = pathname === "/login" || pathname === "/register";
   const isHomePage = pathname === "/";
 
   if (!user) {
-    if (isTeacherRoute || isStudentRoute) {
+    if (isAdminRoute || isTeacherRoute || isStudentRoute) {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = "/login";
       loginUrl.searchParams.set("redirectTo", pathname);
@@ -74,7 +75,7 @@ export async function updateSession(request: NextRequest) {
     .maybeSingle();
 
   if (!profile) {
-    if (isTeacherRoute || isStudentRoute) {
+    if (isAdminRoute || isTeacherRoute || isStudentRoute) {
       const loginUrl = request.nextUrl.clone();
       loginUrl.pathname = "/login";
       loginUrl.searchParams.set("error", "profile_missing");
@@ -88,6 +89,13 @@ export async function updateSession(request: NextRequest) {
   const canAccessTeacher = TEACHER_ALLOWED_ROLES.includes(role);
 
   if (isHomePage || isAuthPage) {
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.pathname = targetDashboard;
+    redirectUrl.search = "";
+    return NextResponse.redirect(redirectUrl);
+  }
+
+  if (isAdminRoute && role !== "admin") {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = targetDashboard;
     redirectUrl.search = "";
