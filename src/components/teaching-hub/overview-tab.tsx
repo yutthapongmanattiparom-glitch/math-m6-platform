@@ -11,6 +11,7 @@ import {
   Clock,
   FilePlus2,
   Flame,
+  HandHelping,
   Loader2,
   NotebookPen,
   Plus,
@@ -26,6 +27,7 @@ import {
 import { MathContent } from "@/components/math/math-content";
 import { Button } from "@/components/ui/button";
 import {
+  BOARD_CATEGORY_META,
   CALENDAR_CATEGORY_META,
   SCHOOL_DAYS,
   SCHOOL_PERIODS,
@@ -34,8 +36,10 @@ import {
   formatThaiShortDate,
   getBangkokDateParts,
   getSlotColorStyle,
+  type BoardPostRow,
   type ClassroomOption,
   type LessonPacingNoteRow,
+  type TeacherSummary,
   type TeachingCalendarEventRow,
   type TimetableSlotRow,
 } from "@/lib/teaching-hub/constants";
@@ -47,6 +51,8 @@ interface OverviewTabProps {
   mySlots: TimetableSlotRow[];
   pacingNotes: LessonPacingNoteRow[];
   calendarEvents: TeachingCalendarEventRow[];
+  boardPosts: BoardPostRow[];
+  teachers: TeacherSummary[];
   classrooms: ClassroomOption[];
   onSwitchTab: (tab: "overview" | "timetable" | "calendar" | "board") => void;
 }
@@ -69,6 +75,8 @@ export function OverviewTab({
   mySlots,
   pacingNotes,
   calendarEvents,
+  boardPosts,
+  teachers,
   classrooms,
   onSwitchTab,
 }: OverviewTabProps) {
@@ -157,6 +165,25 @@ export function OverviewTab({
       .sort((a, b) => a.start_date.localeCompare(b.start_date))
       .slice(0, 6);
   }, [calendarEvents, nowInfo.isoDate]);
+
+  // 5. Open substitute / swap / task handoff board posts
+  const openBoardPosts = useMemo(() => {
+    return boardPosts
+      .filter(
+        (p) =>
+          p.status === "open" &&
+          (p.category === "substitute_request" ||
+            p.category === "swap_request" ||
+            p.category === "task_handoff")
+      )
+      .slice(0, 4);
+  }, [boardPosts]);
+
+  const teacherNameMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const t of teachers) map.set(t.id, t.full_name);
+    return map;
+  }, [teachers]);
 
   function openPacingForSlot(slot: TimetableSlotRow) {
     const key = slot.classroom_id
@@ -798,6 +825,76 @@ export function OverviewTab({
                     ) : null}
                   </div>
                 ))}
+              </div>
+            )}
+          </section>
+
+          {/* Open Substitute / Task Handoff Posts Summary */}
+          <section className="min-w-0 space-y-3 rounded-2xl border border-border bg-card p-5 shadow-2xs">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <HandHelping className="h-5 w-5 text-rose-600" />
+                <h2 className="text-lg font-bold text-foreground">
+                  โพสต์ฝากคาบ / ฝากงานที่เปิดอยู่
+                </h2>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="text-sm text-[#1E40AF]"
+                onClick={() => onSwitchTab("board")}
+              >
+                ไปที่บอร์ด
+              </Button>
+            </div>
+
+            {openBoardPosts.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-border bg-background/60 px-4 py-5 text-center text-sm text-muted-foreground">
+                ยังไม่มีโพสต์ฝากคาบหรือฝากงานที่รอรับในขณะนี้
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {openBoardPosts.map((post) => {
+                  const catMeta = BOARD_CATEGORY_META[post.category];
+                  const authorName =
+                    teacherNameMap.get(post.author_id) ?? "ครูผู้สอน";
+                  return (
+                    <button
+                      key={post.id}
+                      type="button"
+                      onClick={() => onSwitchTab("board")}
+                      className={cn(
+                        "block w-full cursor-pointer rounded-xl border border-border border-l-4 bg-background/70 p-3.5 text-left transition-colors hover:bg-secondary/50",
+                        catMeta.borderClass
+                      )}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span
+                          className={cn(
+                            "rounded-full border px-2.5 py-0.5 text-[13px] font-semibold",
+                            catMeta.badgeClass
+                          )}
+                        >
+                          {catMeta.label}
+                        </span>
+                        {post.target_date ? (
+                          <span className="text-[13px] font-medium text-muted-foreground">
+                            {formatThaiShortDate(post.target_date)}
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="mt-1.5 text-[15px] font-bold text-foreground">
+                        {post.title}
+                      </p>
+                      <p className="mt-0.5 text-[13px] text-muted-foreground">
+                        โดย {authorName}
+                        {post.room_label ? ` • ห้อง ${post.room_label}` : ""}
+                        {post.period_no ? ` • คาบ ${post.period_no}` : ""}
+                      </p>
+                    </button>
+                  );
+                })}
               </div>
             )}
           </section>

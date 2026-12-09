@@ -4,7 +4,10 @@ import { createClient } from "@/lib/supabase/server";
 import {
   DEFAULT_TERM_OPTIONS,
   getDefaultAcademicTerm,
+  type BoardCommentRow,
+  type BoardPostRow,
   type ClassroomOption,
+  type LessonOption,
   type LessonPacingNoteRow,
   type TeacherSummary,
   type TeachingCalendarEventRow,
@@ -16,9 +19,12 @@ export interface TeachingHubPageData {
   availableTerms: string[];
   teachers: TeacherSummary[];
   classrooms: ClassroomOption[];
+  lessons: LessonOption[];
   timetableSlots: TimetableSlotRow[];
   pacingNotes: LessonPacingNoteRow[];
   calendarEvents: TeachingCalendarEventRow[];
+  boardPosts: BoardPostRow[];
+  boardComments: BoardCommentRow[];
   migrationPending: boolean;
 }
 
@@ -35,10 +41,13 @@ export async function getTeachingHubData(params: {
   const [
     teachersRes,
     classroomsRes,
+    lessonsRes,
     slotsRes,
     termsRes,
     pacingRes,
     eventsRes,
+    boardPostsRes,
+    boardCommentsRes,
   ] = await Promise.all([
     supabase
       .from("profiles")
@@ -52,6 +61,11 @@ export async function getTeachingHubData(params: {
       .eq("school_id", params.schoolId)
       .eq("is_archived", false)
       .order("name", { ascending: true }),
+    supabase
+      .from("lessons")
+      .select("id, title, is_published")
+      .order("order_index", { ascending: true })
+      .order("created_at", { ascending: false }),
     supabase
       .from("teacher_timetable_slots")
       .select("*")
@@ -74,12 +88,25 @@ export async function getTeachingHubData(params: {
       .select("*")
       .order("start_date", { ascending: true })
       .order("created_at", { ascending: false }),
+    supabase
+      .from("teacher_board_posts")
+      .select("*")
+      .order("is_pinned", { ascending: false })
+      .order("created_at", { ascending: false })
+      .limit(120),
+    supabase
+      .from("teacher_board_comments")
+      .select("*")
+      .order("created_at", { ascending: true })
+      .limit(500),
   ]);
 
   const migrationPending = Boolean(
     slotsRes.error?.code === "42P01" ||
       pacingRes.error?.code === "42P01" ||
-      eventsRes.error?.code === "42P01"
+      eventsRes.error?.code === "42P01" ||
+      boardPostsRes.error?.code === "42P01" ||
+      boardCommentsRes.error?.code === "42P01"
   );
 
   const termSet = new Set<string>([selectedTerm, ...DEFAULT_TERM_OPTIONS]);
@@ -98,9 +125,12 @@ export async function getTeachingHubData(params: {
     availableTerms: Array.from(termSet).sort((a, b) => b.localeCompare(a)),
     teachers,
     classrooms: classroomsRes.data ?? [],
+    lessons: lessonsRes.data ?? [],
     timetableSlots: slotsRes.data ?? [],
     pacingNotes: pacingRes.data ?? [],
     calendarEvents: eventsRes.data ?? [],
+    boardPosts: boardPostsRes.data ?? [],
+    boardComments: boardCommentsRes.data ?? [],
     migrationPending,
   };
 }

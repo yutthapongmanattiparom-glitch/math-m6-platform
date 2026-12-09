@@ -69,9 +69,12 @@ export default async function TeacherTeachingHubPage({
       availableTerms={hubData.availableTerms}
       teachers={hubData.teachers}
       classrooms={hubData.classrooms}
+      lessons={hubData.lessons}
       timetableSlots={hubData.timetableSlots}
       pacingNotes={hubData.pacingNotes}
       calendarEvents={hubData.calendarEvents}
+      boardPosts={hubData.boardPosts}
+      boardComments={hubData.boardComments}
       migrationPending={hubData.migrationPending}
     />
   );

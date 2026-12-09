@@ -1,17 +1,26 @@
-"use server";
+﻿"use server";
 
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import {
+  boardCommentSchema,
+  boardPostSchema,
   calendarEventSchema,
   copyTimetableTermSchema,
   upsertLessonPacingNoteSchema,
   upsertTimetableSlotSchema,
+  type BoardCommentInput,
+  type BoardPostInput,
   type CalendarEventInput,
   type CopyTimetableTermInput,
   type UpsertLessonPacingNoteInput,
   type UpsertTimetableSlotInput,
 } from "@/lib/validations/teaching-hub";
+import {
+  SCHOOL_PERIODS,
+  getBangkokDateParts,
+} from "@/lib/teaching-hub/constants";
+import type { TeacherBoardStatus } from "@/types/database";
 
 export interface TeachingHubActionResult<T = undefined> {
   ok: boolean;
@@ -28,7 +37,7 @@ async function requireTeacherOrAdmin() {
   if (!user) {
     return {
       ok: false as const,
-      error: "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่",
+      error: "เน€เธโฌเน€เธยเน€เธเธเน€เธยเน€เธเธ‘เน€เธยเน€เธเธเน€เธเธเน€เธโ€เน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ เน€เธยเน€เธเธเน€เธเธเน€เธโ€เน€เธเธ’เน€เธโฌเน€เธยเน€เธยเน€เธเธ’เน€เธเธเน€เธเธเน€เธยเน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธย",
     };
   }
 
@@ -41,7 +50,7 @@ async function requireTeacherOrAdmin() {
   if (!profile || (profile.role !== "admin" && profile.role !== "teacher")) {
     return {
       ok: false as const,
-      error: "สงวนสิทธิ์เมนูบริหารจัดการงานสอนเฉพาะครูและผู้ดูแลระบบเท่านั้น",
+      error: "เน€เธเธเน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ”เน€เธโ€”เน€เธยเน€เธเธ”เน€เธยเน€เธโฌเน€เธเธเน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ”เน€เธเธเน€เธเธ’เน€เธเธเน€เธยเน€เธเธ‘เน€เธโ€เน€เธยเน€เธเธ’เน€เธเธเน€เธยเน€เธเธ’เน€เธยเน€เธเธเน€เธเธเน€เธยเน€เธโฌเน€เธยเน€เธยเน€เธเธ’เน€เธเธเน€เธยเน€เธเธเน€เธเธเน€เธยเน€เธเธ…เน€เธเธเน€เธยเน€เธเธเน€เธยเน€เธโ€เน€เธเธเน€เธยเน€เธเธ…เน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธโฌเน€เธโ€”เน€เธยเน€เธเธ’เน€เธยเน€เธเธ‘เน€เธยเน€เธย",
     };
   }
 
@@ -73,7 +82,7 @@ export async function upsertTimetableSlotAction(
   if (!parsed.success) {
     return {
       ok: false,
-      error: parsed.error.issues[0]?.message ?? "ข้อมูลคาบสอนไม่ถูกต้อง",
+      error: parsed.error.issues[0]?.message ?? "เน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธเธเน€เธเธ…เน€เธยเน€เธเธ’เน€เธยเน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธเธเน€เธยเน€เธโ€“เน€เธเธเน€เธยเน€เธโ€ขเน€เธยเน€เธเธเน€เธย",
     };
   }
 
@@ -103,7 +112,7 @@ export async function upsertTimetableSlotAction(
 
   if (error) {
     console.error("[upsertTimetableSlotAction] Error:", error);
-    return { ok: false, error: "ไม่สามารถบันทึกช่องตารางสอนได้" };
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธเธเน€เธโ€“เน€เธยเน€เธเธ‘เน€เธยเน€เธโ€”เน€เธเธ–เน€เธยเน€เธยเน€เธยเน€เธเธเน€เธยเน€เธโ€ขเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธยเน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธโ€เน€เธย" };
   }
 
   revalidatePath("/teacher/teaching-hub");
@@ -116,7 +125,7 @@ export async function deleteTimetableSlotAction(
   const auth = await requireTeacherOrAdmin();
   if (!auth.ok) return { ok: false, error: auth.error };
 
-  if (!slotId) return { ok: false, error: "ไม่พบรหัสช่องตารางสอน" };
+  if (!slotId) return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธเธ‘เน€เธเธเน€เธยเน€เธยเน€เธเธเน€เธยเน€เธโ€ขเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธยเน€เธเธเน€เธเธเน€เธย" };
 
   let query = auth.supabase
     .from("teacher_timetable_slots")
@@ -130,7 +139,7 @@ export async function deleteTimetableSlotAction(
   const { error } = await query;
   if (error) {
     console.error("[deleteTimetableSlotAction] Error:", error);
-    return { ok: false, error: "ไม่สามารถลบช่องตารางสอนได้" };
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธเธเน€เธโ€“เน€เธเธ…เน€เธยเน€เธยเน€เธยเน€เธเธเน€เธยเน€เธโ€ขเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธยเน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธโ€เน€เธย" };
   }
 
   revalidatePath("/teacher/teaching-hub");
@@ -145,12 +154,12 @@ export async function copyTimetableFromTermAction(
 
   const parsed = copyTimetableTermSchema.safeParse(input);
   if (!parsed.success) {
-    return { ok: false, error: "กรุณาระบุภาคเรียนต้นทางและปลายทางให้ถูกต้อง" };
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธเธเน€เธโ€เน€เธเธ’เน€เธเธเน€เธเธเน€เธยเน€เธเธเน€เธย เน€เธเธ’เน€เธยเน€เธโฌเน€เธเธเน€เธเธ•เน€เธเธเน€เธยเน€เธโ€ขเน€เธยเน€เธยเน€เธโ€”เน€เธเธ’เน€เธยเน€เธยเน€เธเธ…เน€เธเธเน€เธยเน€เธเธ…เน€เธเธ’เน€เธเธเน€เธโ€”เน€เธเธ’เน€เธยเน€เธยเน€เธเธเน€เธยเน€เธโ€“เน€เธเธเน€เธยเน€เธโ€ขเน€เธยเน€เธเธเน€เธย" };
   }
 
   const { source_term, target_term, overwrite } = parsed.data;
   if (source_term === target_term) {
-    return { ok: false, error: "ภาคเรียนต้นทางและปลายทางต้องไม่ซ้ำกัน" };
+    return { ok: false, error: "เน€เธย เน€เธเธ’เน€เธยเน€เธโฌเน€เธเธเน€เธเธ•เน€เธเธเน€เธยเน€เธโ€ขเน€เธยเน€เธยเน€เธโ€”เน€เธเธ’เน€เธยเน€เธยเน€เธเธ…เน€เธเธเน€เธยเน€เธเธ…เน€เธเธ’เน€เธเธเน€เธโ€”เน€เธเธ’เน€เธยเน€เธโ€ขเน€เธยเน€เธเธเน€เธยเน€เธยเน€เธเธเน€เธยเน€เธยเน€เธยเน€เธเธ“เน€เธยเน€เธเธ‘เน€เธย" };
   }
 
   const { data: sourceSlots, error: fetchError } = await auth.supabase
@@ -161,13 +170,13 @@ export async function copyTimetableFromTermAction(
 
   if (fetchError) {
     console.error("[copyTimetableFromTermAction] Fetch error:", fetchError);
-    return { ok: false, error: "ไม่สามารถอ่านข้อมูลตารางสอนภาคเรียนต้นทางได้" };
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธเธเน€เธโ€“เน€เธเธเน€เธยเน€เธเธ’เน€เธยเน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธเธเน€เธเธ…เน€เธโ€ขเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธยเน€เธเธเน€เธเธเน€เธยเน€เธย เน€เธเธ’เน€เธยเน€เธโฌเน€เธเธเน€เธเธ•เน€เธเธเน€เธยเน€เธโ€ขเน€เธยเน€เธยเน€เธโ€”เน€เธเธ’เน€เธยเน€เธยเน€เธโ€เน€เธย" };
   }
 
   if (!sourceSlots || sourceSlots.length === 0) {
     return {
       ok: false,
-      error: `ไม่พบข้อมูลตารางสอนของคุณในภาคเรียน ${source_term}`,
+      error: `เน€เธยเน€เธเธเน€เธยเน€เธยเน€เธยเน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธเธเน€เธเธ…เน€เธโ€ขเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธยเน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธเธเน€เธยเน€เธยเน€เธเธเน€เธโ€เน€เธยเน€เธยเน€เธย เน€เธเธ’เน€เธยเน€เธโฌเน€เธเธเน€เธเธ•เน€เธเธเน€เธย ${source_term}`,
     };
   }
 
@@ -180,7 +189,7 @@ export async function copyTimetableFromTermAction(
 
     if (deleteErr) {
       console.error("[copyTimetableFromTermAction] Clear error:", deleteErr);
-      return { ok: false, error: "ไม่สามารถล้างตารางปลายทางก่อนคัดลอกได้" };
+      return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธเธเน€เธโ€“เน€เธเธ…เน€เธยเน€เธเธ’เน€เธยเน€เธโ€ขเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธยเน€เธยเน€เธเธ…เน€เธเธ’เน€เธเธเน€เธโ€”เน€เธเธ’เน€เธยเน€เธยเน€เธยเน€เธเธเน€เธยเน€เธยเน€เธเธ‘เน€เธโ€เน€เธเธ…เน€เธเธเน€เธยเน€เธยเน€เธโ€เน€เธย" };
     }
   }
 
@@ -207,7 +216,7 @@ export async function copyTimetableFromTermAction(
 
   if (upsertErr) {
     console.error("[copyTimetableFromTermAction] Upsert error:", upsertErr);
-    return { ok: false, error: "ไม่สามารถคัดลอกตารางสอนไปยังภาคเรียนใหม่ได้" };
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธเธเน€เธโ€“เน€เธยเน€เธเธ‘เน€เธโ€เน€เธเธ…เน€เธเธเน€เธยเน€เธโ€ขเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธยเน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธยเน€เธเธเน€เธเธ‘เน€เธยเน€เธย เน€เธเธ’เน€เธยเน€เธโฌเน€เธเธเน€เธเธ•เน€เธเธเน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธโ€เน€เธย" };
   }
 
   revalidatePath("/teacher/teaching-hub");
@@ -228,7 +237,7 @@ export async function upsertLessonPacingNoteAction(
   if (!parsed.success) {
     return {
       ok: false,
-      error: parsed.error.issues[0]?.message ?? "ข้อมูลบันทึกการสอนไม่ถูกต้อง",
+      error: parsed.error.issues[0]?.message ?? "เน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธเธเน€เธเธ…เน€เธยเน€เธเธ‘เน€เธยเน€เธโ€”เน€เธเธ–เน€เธยเน€เธยเน€เธเธ’เน€เธเธเน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธเธเน€เธยเน€เธโ€“เน€เธเธเน€เธยเน€เธโ€ขเน€เธยเน€เธเธเน€เธย",
     };
   }
 
@@ -247,7 +256,7 @@ export async function upsertLessonPacingNoteAction(
     const { error } = await query;
     if (error) {
       console.error("[upsertLessonPacingNoteAction] Update error:", error);
-      return { ok: false, error: "ไม่สามารถอัปเดตบันทึกจุดที่สอนค้างไว้ได้" };
+      return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธเธเน€เธโ€“เน€เธเธเน€เธเธ‘เน€เธยเน€เธโฌเน€เธโ€เน€เธโ€ขเน€เธยเน€เธเธ‘เน€เธยเน€เธโ€”เน€เธเธ–เน€เธยเน€เธยเน€เธเธเน€เธโ€เน€เธโ€”เน€เธเธ•เน€เธยเน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธยเน€เธเธ’เน€เธยเน€เธยเน€เธเธเน€เธยเน€เธยเน€เธโ€เน€เธย" };
     }
   } else {
     const { error } = await auth.supabase
@@ -259,7 +268,7 @@ export async function upsertLessonPacingNoteAction(
 
     if (error) {
       console.error("[upsertLessonPacingNoteAction] Insert error:", error);
-      return { ok: false, error: "ไม่สามารถบันทึกจุดที่สอนค้างไว้ได้" };
+      return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธเธเน€เธโ€“เน€เธยเน€เธเธ‘เน€เธยเน€เธโ€”เน€เธเธ–เน€เธยเน€เธยเน€เธเธเน€เธโ€เน€เธโ€”เน€เธเธ•เน€เธยเน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธยเน€เธเธ’เน€เธยเน€เธยเน€เธเธเน€เธยเน€เธยเน€เธโ€เน€เธย" };
     }
   }
 
@@ -285,7 +294,7 @@ export async function deleteLessonPacingNoteAction(
   const { error } = await query;
   if (error) {
     console.error("[deleteLessonPacingNoteAction] Error:", error);
-    return { ok: false, error: "ไม่สามารถลบบันทึกการสอนได้" };
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธเธเน€เธโ€“เน€เธเธ…เน€เธยเน€เธยเน€เธเธ‘เน€เธยเน€เธโ€”เน€เธเธ–เน€เธยเน€เธยเน€เธเธ’เน€เธเธเน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธโ€เน€เธย" };
   }
 
   revalidatePath("/teacher/teaching-hub");
@@ -306,14 +315,14 @@ export async function createCalendarEventAction(
   if (!parsed.success) {
     return {
       ok: false,
-      error: parsed.error.issues[0]?.message ?? "ข้อมูลกิจกรรมปฏิทินไม่ถูกต้อง",
+      error: parsed.error.issues[0]?.message ?? "เน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธเธเน€เธเธ…เน€เธยเน€เธเธ”เน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธเธ”เน€เธโ€”เน€เธเธ”เน€เธยเน€เธยเน€เธเธเน€เธยเน€เธโ€“เน€เธเธเน€เธยเน€เธโ€ขเน€เธยเน€เธเธเน€เธย",
     };
   }
 
   if (parsed.data.publish_to_students && auth.role !== "admin") {
     return {
       ok: false,
-      error: "สงวนสิทธิ์การเผยแพร่ประกาศขึ้นหน้าแรกเฉพาะผู้ดูแลระบบเท่านั้น",
+      error: "เน€เธเธเน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ”เน€เธโ€”เน€เธยเน€เธเธ”เน€เธยเน€เธยเน€เธเธ’เน€เธเธเน€เธโฌเน€เธยเน€เธเธเน€เธยเน€เธยเน€เธเธเน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธยเน€เธเธ’เน€เธเธเน€เธยเน€เธเธ–เน€เธยเน€เธยเน€เธเธเน€เธยเน€เธยเน€เธเธ’เน€เธยเน€เธเธเน€เธยเน€เธโฌเน€เธยเน€เธยเน€เธเธ’เน€เธเธเน€เธยเน€เธเธเน€เธยเน€เธโ€เน€เธเธเน€เธยเน€เธเธ…เน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธโฌเน€เธโ€”เน€เธยเน€เธเธ’เน€เธยเน€เธเธ‘เน€เธยเน€เธย",
     };
   }
 
@@ -342,7 +351,7 @@ export async function createCalendarEventAction(
 
   if (error || !data) {
     console.error("[createCalendarEventAction] Error:", error);
-    return { ok: false, error: "ไม่สามารถสร้างกิจกรรมในปฏิทินได้" };
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธเธเน€เธโ€“เน€เธเธเน€เธเธเน€เธยเน€เธเธ’เน€เธยเน€เธยเน€เธเธ”เน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธยเน€เธยเน€เธเธ”เน€เธโ€”เน€เธเธ”เน€เธยเน€เธยเน€เธโ€เน€เธย" };
   }
 
   revalidateHubAndHome();
@@ -356,13 +365,13 @@ export async function updateCalendarEventAction(
   const auth = await requireTeacherOrAdmin();
   if (!auth.ok) return { ok: false, error: auth.error };
 
-  if (!eventId) return { ok: false, error: "ไม่พบรหัสกิจกรรม" };
+  if (!eventId) return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธเธ‘เน€เธเธเน€เธยเน€เธเธ”เน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธเธ" };
 
   const parsed = calendarEventSchema.safeParse(input);
   if (!parsed.success) {
     return {
       ok: false,
-      error: parsed.error.issues[0]?.message ?? "ข้อมูลกิจกรรมปฏิทินไม่ถูกต้อง",
+      error: parsed.error.issues[0]?.message ?? "เน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธเธเน€เธเธ…เน€เธยเน€เธเธ”เน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธเธ”เน€เธโ€”เน€เธเธ”เน€เธยเน€เธยเน€เธเธเน€เธยเน€เธโ€“เน€เธเธเน€เธยเน€เธโ€ขเน€เธยเน€เธเธเน€เธย",
     };
   }
 
@@ -373,7 +382,7 @@ export async function updateCalendarEventAction(
     .maybeSingle();
 
   if (!existing) {
-    return { ok: false, error: "ไม่พบกิจกรรมที่ต้องการแก้ไข" };
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธยเน€เธยเน€เธยเน€เธเธ”เน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธเธเน€เธโ€”เน€เธเธ•เน€เธยเน€เธโ€ขเน€เธยเน€เธเธเน€เธยเน€เธยเน€เธเธ’เน€เธเธเน€เธยเน€เธยเน€เธยเน€เธยเน€เธย" };
   }
 
   if (
@@ -382,7 +391,7 @@ export async function updateCalendarEventAction(
   ) {
     return {
       ok: false,
-      error: "สงวนสิทธิ์การเผยแพร่ประกาศขึ้นหน้าแรกเฉพาะผู้ดูแลระบบเท่านั้น",
+      error: "เน€เธเธเน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ”เน€เธโ€”เน€เธยเน€เธเธ”เน€เธยเน€เธยเน€เธเธ’เน€เธเธเน€เธโฌเน€เธยเน€เธเธเน€เธยเน€เธยเน€เธเธเน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธยเน€เธเธ’เน€เธเธเน€เธยเน€เธเธ–เน€เธยเน€เธยเน€เธเธเน€เธยเน€เธยเน€เธเธ’เน€เธยเน€เธเธเน€เธยเน€เธโฌเน€เธยเน€เธยเน€เธเธ’เน€เธเธเน€เธยเน€เธเธเน€เธยเน€เธโ€เน€เธเธเน€เธยเน€เธเธ…เน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธโฌเน€เธโ€”เน€เธยเน€เธเธ’เน€เธยเน€เธเธ‘เน€เธยเน€เธย",
     };
   }
 
@@ -422,7 +431,7 @@ export async function updateCalendarEventAction(
 
   if (error) {
     console.error("[updateCalendarEventAction] Error:", error);
-    return { ok: false, error: "ไม่สามารถบันทึกการแก้ไขกิจกรรมได้" };
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธเธเน€เธโ€“เน€เธยเน€เธเธ‘เน€เธยเน€เธโ€”เน€เธเธ–เน€เธยเน€เธยเน€เธเธ’เน€เธเธเน€เธยเน€เธยเน€เธยเน€เธยเน€เธยเน€เธยเน€เธเธ”เน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธเธเน€เธยเน€เธโ€เน€เธย" };
   }
 
   revalidateHubAndHome();
@@ -442,9 +451,423 @@ export async function deleteCalendarEventAction(
 
   if (error) {
     console.error("[deleteCalendarEventAction] Error:", error);
-    return { ok: false, error: "ไม่สามารถลบกิจกรรมได้" };
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธเธเน€เธโ€“เน€เธเธ…เน€เธยเน€เธยเน€เธเธ”เน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธเธเน€เธยเน€เธโ€เน€เธย" };
   }
 
   revalidateHubAndHome();
+  return { ok: true };
+}
+
+// ---------------------------------------------------------------------------
+// Teacher Board Posts & Comments Actions (Phase 2 เนโฌโ€ No Tallying/Counting)
+// ---------------------------------------------------------------------------
+
+export async function createBoardPostAction(
+  input: BoardPostInput
+): Promise<TeachingHubActionResult<{ id: string }>> {
+  const auth = await requireTeacherOrAdmin();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const parsed = boardPostSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "เน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธเธเน€เธเธ…เน€เธยเน€เธยเน€เธเธเน€เธโ€ขเน€เธยเน€เธยเน€เธเธเน€เธยเน€เธโ€“เน€เธเธเน€เธยเน€เธโ€ขเน€เธยเน€เธเธเน€เธย",
+    };
+  }
+
+  const { data, error } = await auth.supabase
+    .from("teacher_board_posts")
+    .insert({
+      author_id: auth.userId,
+      category: parsed.data.category,
+      title: parsed.data.title,
+      content: parsed.data.content,
+      is_pinned: parsed.data.is_pinned,
+      status: "open",
+      target_date: parsed.data.target_date,
+      day_of_week: parsed.data.day_of_week,
+      period_no: parsed.data.period_no,
+      subject_code: parsed.data.subject_code,
+      room_label: parsed.data.room_label,
+      building_room: parsed.data.building_room,
+      classroom_id: parsed.data.classroom_id,
+      lesson_id: parsed.data.lesson_id,
+      attachments: parsed.data.attachments,
+    })
+    .select("id")
+    .single();
+
+  if (error || !data) {
+    console.error("[createBoardPostAction] Error:", error);
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธเธเน€เธโ€“เน€เธเธเน€เธเธเน€เธยเน€เธเธ’เน€เธยเน€เธยเน€เธยเน€เธเธเน€เธโ€ขเน€เธยเน€เธยเน€เธโ€เน€เธย" };
+  }
+
+  revalidatePath("/teacher/teaching-hub");
+  return { ok: true, data: { id: data.id } };
+}
+
+export async function updateBoardPostAction(
+  postId: string,
+  input: BoardPostInput
+): Promise<TeachingHubActionResult> {
+  const auth = await requireTeacherOrAdmin();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const parsed = boardPostSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "เน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธเธเน€เธเธ…เน€เธยเน€เธยเน€เธเธเน€เธโ€ขเน€เธยเน€เธยเน€เธเธเน€เธยเน€เธโ€“เน€เธเธเน€เธยเน€เธโ€ขเน€เธยเน€เธเธเน€เธย",
+    };
+  }
+
+  const { data: existing } = await auth.supabase
+    .from("teacher_board_posts")
+    .select("id, author_id")
+    .eq("id", postId)
+    .maybeSingle();
+
+  if (!existing) {
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธยเน€เธยเน€เธยเน€เธยเน€เธเธเน€เธโ€ขเน€เธยเน€เธโ€”เน€เธเธ•เน€เธยเน€เธโ€ขเน€เธยเน€เธเธเน€เธยเน€เธยเน€เธเธ’เน€เธเธเน€เธยเน€เธยเน€เธยเน€เธยเน€เธย" };
+  }
+
+  if (auth.role !== "admin" && existing.author_id !== auth.userId) {
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธโ€เน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธเธเน€เธโ€“เน€เธยเน€เธยเน€เธยเน€เธยเน€เธยเน€เธยเน€เธโ€เน€เธยเน€เธโฌเน€เธยเน€เธยเน€เธเธ’เน€เธเธเน€เธยเน€เธยเน€เธเธเน€เธโ€ขเน€เธยเน€เธยเน€เธเธเน€เธยเน€เธโ€ขเน€เธยเน€เธโฌเน€เธเธเน€เธยเน€เธโฌเน€เธโ€”เน€เธยเน€เธเธ’เน€เธยเน€เธเธ‘เน€เธยเน€เธย" };
+  }
+
+  const { error } = await auth.supabase
+    .from("teacher_board_posts")
+    .update({
+      category: parsed.data.category,
+      title: parsed.data.title,
+      content: parsed.data.content,
+      is_pinned: parsed.data.is_pinned,
+      target_date: parsed.data.target_date,
+      day_of_week: parsed.data.day_of_week,
+      period_no: parsed.data.period_no,
+      subject_code: parsed.data.subject_code,
+      room_label: parsed.data.room_label,
+      building_room: parsed.data.building_room,
+      classroom_id: parsed.data.classroom_id,
+      lesson_id: parsed.data.lesson_id,
+      attachments: parsed.data.attachments,
+    })
+    .eq("id", postId);
+
+  if (error) {
+    console.error("[updateBoardPostAction] Error:", error);
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธเธเน€เธโ€“เน€เธยเน€เธเธ‘เน€เธยเน€เธโ€”เน€เธเธ–เน€เธยเน€เธยเน€เธเธ’เน€เธเธเน€เธยเน€เธยเน€เธยเน€เธยเน€เธยเน€เธยเน€เธยเน€เธเธเน€เธโ€ขเน€เธยเน€เธยเน€เธโ€เน€เธย" };
+  }
+
+  revalidatePath("/teacher/teaching-hub");
+  return { ok: true };
+}
+
+export async function deleteBoardPostAction(
+  postId: string
+): Promise<TeachingHubActionResult> {
+  const auth = await requireTeacherOrAdmin();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const { data: existing } = await auth.supabase
+    .from("teacher_board_posts")
+    .select("id, author_id")
+    .eq("id", postId)
+    .maybeSingle();
+
+  if (!existing) {
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธยเน€เธยเน€เธยเน€เธยเน€เธเธเน€เธโ€ขเน€เธยเน€เธโ€”เน€เธเธ•เน€เธยเน€เธโ€ขเน€เธยเน€เธเธเน€เธยเน€เธยเน€เธเธ’เน€เธเธเน€เธเธ…เน€เธย" };
+  }
+
+  if (auth.role !== "admin" && existing.author_id !== auth.userId) {
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธโ€เน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธเธเน€เธโ€“เน€เธเธ…เน€เธยเน€เธยเน€เธโ€เน€เธยเน€เธโฌเน€เธยเน€เธยเน€เธเธ’เน€เธเธเน€เธยเน€เธยเน€เธเธเน€เธโ€ขเน€เธยเน€เธยเน€เธเธเน€เธยเน€เธโ€ขเน€เธยเน€เธโฌเน€เธเธเน€เธยเน€เธโฌเน€เธโ€”เน€เธยเน€เธเธ’เน€เธยเน€เธเธ‘เน€เธยเน€เธย" };
+  }
+
+  // Clean up any substitute_sync calendar events linked to this post
+  await auth.supabase
+    .from("teaching_calendar_events")
+    .delete()
+    .eq("related_post_id", postId)
+    .eq("category", "substitute_sync");
+
+  const { error } = await auth.supabase
+    .from("teacher_board_posts")
+    .delete()
+    .eq("id", postId);
+
+  if (error) {
+    console.error("[deleteBoardPostAction] Error:", error);
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธเธเน€เธโ€“เน€เธเธ…เน€เธยเน€เธยเน€เธยเน€เธเธเน€เธโ€ขเน€เธยเน€เธยเน€เธโ€เน€เธย" };
+  }
+
+  revalidatePath("/teacher/teaching-hub");
+  return { ok: true };
+}
+
+export async function togglePinBoardPostAction(
+  postId: string,
+  isPinned: boolean
+): Promise<TeachingHubActionResult> {
+  const auth = await requireTeacherOrAdmin();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const { error } = await auth.supabase
+    .from("teacher_board_posts")
+    .update({ is_pinned: isPinned })
+    .eq("id", postId);
+
+  if (error) {
+    console.error("[togglePinBoardPostAction] Error:", error);
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธเธเน€เธโ€“เน€เธโฌเน€เธยเน€เธเธ…เน€เธเธ•เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธโ€“เน€เธเธ’เน€เธยเน€เธเธเน€เธยเน€เธเธ‘เน€เธยเน€เธเธเน€เธเธเน€เธเธเน€เธโ€เน€เธยเน€เธโ€เน€เธย" };
+  }
+
+  revalidatePath("/teacher/teaching-hub");
+  return { ok: true };
+}
+
+export async function claimBoardPostAction(
+  postId: string
+): Promise<TeachingHubActionResult> {
+  const auth = await requireTeacherOrAdmin();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const { data: post } = await auth.supabase
+    .from("teacher_board_posts")
+    .select("*")
+    .eq("id", postId)
+    .maybeSingle();
+
+  if (!post) {
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธยเน€เธยเน€เธยเน€เธยเน€เธเธเน€เธโ€ขเน€เธยเน€เธโ€”เน€เธเธ•เน€เธยเน€เธโ€ขเน€เธยเน€เธเธเน€เธยเน€เธยเน€เธเธ’เน€เธเธเน€เธเธเน€เธเธ‘เน€เธยเน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธโ€”เน€เธย" };
+  }
+
+  if (
+    post.category !== "substitute_request" &&
+    post.category !== "swap_request"
+  ) {
+    return { ok: false, error: "เน€เธยเน€เธยเน€เธเธเน€เธโ€ขเน€เธยเน€เธเธเน€เธเธเน€เธเธเน€เธโ€เน€เธยเน€เธเธ•เน€เธยเน€เธยเน€เธเธเน€เธยเน€เธยเน€เธโ€เน€เธยเน€เธโฌเน€เธยเน€เธเธ”เน€เธโ€เน€เธเธเน€เธเธ‘เน€เธยเน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธโ€”เน€เธย" };
+  }
+
+  if (post.status !== "open") {
+    return { ok: false, error: "เน€เธยเน€เธยเน€เธเธเน€เธโ€ขเน€เธยเน€เธยเน€เธเธ•เน€เธยเน€เธเธเน€เธเธ•เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ‘เน€เธยเน€เธยเน€เธเธ…เน€เธยเน€เธเธเน€เธเธเน€เธเธเน€เธเธ—เน€เธเธเน€เธโ€“เน€เธเธเน€เธยเน€เธยเน€เธเธ”เน€เธโ€เน€เธยเน€เธยเน€เธยเน€เธเธ…เน€เธยเน€เธเธ" };
+  }
+
+  const nowIso = new Date().toISOString();
+  const { error: updateErr } = await auth.supabase
+    .from("teacher_board_posts")
+    .update({
+      status: "claimed",
+      claimed_by: auth.userId,
+      claimed_at: nowIso,
+    })
+    .eq("id", postId)
+    .eq("status", "open");
+
+  if (updateErr) {
+    console.error("[claimBoardPostAction] Update error:", updateErr);
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธเธเน€เธโ€“เน€เธยเน€เธโ€เน€เธเธเน€เธเธ‘เน€เธยเน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธโ€”เน€เธยเน€เธยเน€เธโ€เน€เธย" };
+  }
+
+  // Automatically create a substitute_sync calendar event for the claiming teacher
+  const todayIso = getBangkokDateParts().isoDate;
+  const eventDate = post.target_date ?? todayIso;
+  const periodMeta = post.period_no
+    ? SCHOOL_PERIODS.find((p) => p.periodNo === post.period_no)
+    : undefined;
+
+  const startTime = periodMeta
+    ? `${periodMeta.startTime.replace(".", ":")}:00`
+    : null;
+  const endTime = periodMeta
+    ? `${periodMeta.endTime.replace(".", ":")}:00`
+    : null;
+
+  const syncTitle = [
+    post.category === "swap_request" ? "เน€เธยเน€เธเธ…เน€เธยเน€เธยเน€เธเธ’เน€เธยเน€เธเธเน€เธเธเน€เธย:" : "เน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธโ€”เน€เธย:",
+    post.room_label ?? post.subject_code ?? post.title,
+    post.period_no ? `(เน€เธยเน€เธเธ’เน€เธย ${post.period_no})` : null,
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+  const syncDescParts = [
+    post.title,
+    post.subject_code ? `เน€เธเธเน€เธเธเน€เธเธ‘เน€เธเธเน€เธเธเน€เธเธ”เน€เธยเน€เธเธ’: ${post.subject_code}` : null,
+    post.room_label ? `เน€เธเธเน€เธยเน€เธเธเน€เธยเน€เธโฌเน€เธเธเน€เธเธ•เน€เธเธเน€เธย: ${post.room_label}` : null,
+    post.building_room ? `เน€เธเธเน€เธเธ’เน€เธยเน€เธเธ’เน€เธเธ/เน€เธเธเน€เธยเน€เธเธเน€เธย: ${post.building_room}` : null,
+  ].filter(Boolean);
+
+  const { error: calErr } = await auth.supabase
+    .from("teaching_calendar_events")
+    .insert({
+      created_by: auth.userId,
+      updated_by: auth.userId,
+      title: syncTitle.slice(0, 240),
+      description: syncDescParts.join(" เนโฌเธ "),
+      category: "substitute_sync",
+      start_date: eventDate,
+      end_date: eventDate,
+      start_time: startTime,
+      end_time: endTime,
+      is_all_day: !startTime,
+      is_pinned_countdown: false,
+      publish_to_students: false,
+      related_post_id: post.id,
+    });
+
+  if (calErr) {
+    console.error("[claimBoardPostAction] Calendar sync warning:", calErr);
+  }
+
+  revalidatePath("/teacher/teaching-hub");
+  return { ok: true };
+}
+
+export async function unclaimBoardPostAction(
+  postId: string
+): Promise<TeachingHubActionResult> {
+  const auth = await requireTeacherOrAdmin();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const { data: post } = await auth.supabase
+    .from("teacher_board_posts")
+    .select("id, author_id, claimed_by, status")
+    .eq("id", postId)
+    .maybeSingle();
+
+  if (!post) return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธยเน€เธยเน€เธยเน€เธยเน€เธเธเน€เธโ€ขเน€เธย" };
+
+  const canUnclaim =
+    auth.role === "admin" ||
+    post.claimed_by === auth.userId ||
+    post.author_id === auth.userId;
+
+  if (!canUnclaim) {
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ•เน€เธเธเน€เธเธ”เน€เธโ€”เน€เธยเน€เธเธ”เน€เธยเน€เธเธเน€เธยเน€เธโฌเน€เธเธ…เน€เธเธ”เน€เธยเน€เธยเน€เธเธ’เน€เธเธเน€เธเธเน€เธเธ‘เน€เธยเน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธโ€”เน€เธยเน€เธยเน€เธเธเน€เธยเน€เธยเน€เธยเน€เธเธเน€เธโ€ขเน€เธยเน€เธยเน€เธเธ•เน€เธย" };
+  }
+
+  const { error } = await auth.supabase
+    .from("teacher_board_posts")
+    .update({
+      status: "open",
+      claimed_by: null,
+      claimed_at: null,
+    })
+    .eq("id", postId);
+
+  if (error) {
+    console.error("[unclaimBoardPostAction] Error:", error);
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธเธเน€เธโ€“เน€เธเธเน€เธยเน€เธโฌเน€เธเธ…เน€เธเธ”เน€เธยเน€เธยเน€เธเธ’เน€เธเธเน€เธเธเน€เธเธ‘เน€เธยเน€เธเธเน€เธเธเน€เธยเน€เธยเน€เธโ€”เน€เธยเน€เธยเน€เธโ€เน€เธย" };
+  }
+
+  // Remove the synced substitute calendar event if owned by current user
+  await auth.supabase
+    .from("teaching_calendar_events")
+    .delete()
+    .eq("related_post_id", postId)
+    .eq("category", "substitute_sync");
+
+  revalidatePath("/teacher/teaching-hub");
+  return { ok: true };
+}
+
+export async function updateBoardPostStatusAction(
+  postId: string,
+  status: TeacherBoardStatus
+): Promise<TeachingHubActionResult> {
+  const auth = await requireTeacherOrAdmin();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const { data: post } = await auth.supabase
+    .from("teacher_board_posts")
+    .select("id, author_id, claimed_by")
+    .eq("id", postId)
+    .maybeSingle();
+
+  if (!post) return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธยเน€เธยเน€เธยเน€เธยเน€เธเธเน€เธโ€ขเน€เธย" };
+
+  const canChange =
+    auth.role === "admin" ||
+    post.author_id === auth.userId ||
+    post.claimed_by === auth.userId;
+
+  if (!canChange) {
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ•เน€เธเธเน€เธเธ”เน€เธโ€”เน€เธยเน€เธเธ”เน€เธยเน€เธโฌเน€เธยเน€เธเธ…เน€เธเธ•เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธโ€“เน€เธเธ’เน€เธยเน€เธเธเน€เธยเน€เธยเน€เธเธเน€เธโ€ขเน€เธยเน€เธยเน€เธเธ•เน€เธย" };
+  }
+
+  const updatePayload =
+    status === "open"
+      ? { status: "open" as const, claimed_by: null, claimed_at: null }
+      : { status };
+
+  const { error } = await auth.supabase
+    .from("teacher_board_posts")
+    .update(updatePayload)
+    .eq("id", postId);
+
+  if (error) {
+    console.error("[updateBoardPostStatusAction] Error:", error);
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธเธเน€เธโ€“เน€เธเธเน€เธเธ‘เน€เธยเน€เธโฌเน€เธโ€เน€เธโ€ขเน€เธเธเน€เธโ€“เน€เธเธ’เน€เธยเน€เธเธเน€เธยเน€เธยเน€เธเธเน€เธโ€ขเน€เธยเน€เธยเน€เธโ€เน€เธย" };
+  }
+
+  revalidatePath("/teacher/teaching-hub");
+  return { ok: true };
+}
+
+export async function createBoardCommentAction(
+  input: BoardCommentInput
+): Promise<TeachingHubActionResult> {
+  const auth = await requireTeacherOrAdmin();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  const parsed = boardCommentSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false,
+      error: parsed.error.issues[0]?.message ?? "เน€เธยเน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ’เน€เธเธเน€เธยเน€เธเธเน€เธเธเน€เธโฌเน€เธเธเน€เธยเน€เธโ€ขเน€เธยเน€เธยเน€เธเธเน€เธยเน€เธโ€“เน€เธเธเน€เธยเน€เธโ€ขเน€เธยเน€เธเธเน€เธย",
+    };
+  }
+
+  const { error } = await auth.supabase
+    .from("teacher_board_comments")
+    .insert({
+      post_id: parsed.data.post_id,
+      author_id: auth.userId,
+      content: parsed.data.content,
+      attachments: parsed.data.attachments,
+    });
+
+  if (error) {
+    console.error("[createBoardCommentAction] Error:", error);
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธเธเน€เธโ€“เน€เธเธเน€เธยเน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธโฌเน€เธเธเน€เธยเน€เธโ€ขเน€เธยเน€เธยเน€เธโ€เน€เธย" };
+  }
+
+  revalidatePath("/teacher/teaching-hub");
+  return { ok: true };
+}
+
+export async function deleteBoardCommentAction(
+  commentId: string
+): Promise<TeachingHubActionResult> {
+  const auth = await requireTeacherOrAdmin();
+  if (!auth.ok) return { ok: false, error: auth.error };
+
+  let query = auth.supabase
+    .from("teacher_board_comments")
+    .delete()
+    .eq("id", commentId);
+
+  if (auth.role !== "admin") {
+    query = query.eq("author_id", auth.userId);
+  }
+
+  const { error } = await query;
+  if (error) {
+    console.error("[deleteBoardCommentAction] Error:", error);
+    return { ok: false, error: "เน€เธยเน€เธเธเน€เธยเน€เธเธเน€เธเธ’เน€เธเธเน€เธเธ’เน€เธเธเน€เธโ€“เน€เธเธ…เน€เธยเน€เธยเน€เธเธเน€เธเธเน€เธโฌเน€เธเธเน€เธยเน€เธโ€ขเน€เธยเน€เธยเน€เธโ€เน€เธย" };
+  }
+
+  revalidatePath("/teacher/teaching-hub");
   return { ok: true };
 }

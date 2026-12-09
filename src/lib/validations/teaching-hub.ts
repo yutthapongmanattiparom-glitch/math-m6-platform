@@ -136,3 +136,58 @@ export type UpsertLessonPacingNoteInput = z.input<
   typeof upsertLessonPacingNoteSchema
 >;
 export type CalendarEventInput = z.input<typeof calendarEventSchema>;
+
+const SAFE_DRIVE_ID_RE = /^[A-Za-z0-9_-]{8,128}$/;
+
+export const boardAttachmentSchema = z.object({
+  fileId: z
+    .string()
+    .trim()
+    .refine((v) => SAFE_DRIVE_ID_RE.test(v), { message: "รหัสไฟล์แนบไม่ถูกต้อง" }),
+  name: z.string().trim().min(1).max(200),
+  mimeType: z.string().trim().min(1).max(160),
+  size: z.coerce.number().int().min(0).max(20 * 1024 * 1024).default(0),
+});
+
+export const boardPostSchema = z.object({
+  category: z.enum([
+    "substitute_request",
+    "swap_request",
+    "task_handoff",
+    "general",
+  ]),
+  title: z.string().trim().min(2, "กรุณาระบุหัวข้อโพสต์").max(240),
+  content: z.string().trim().min(2, "กรุณาระบุรายละเอียด").max(5000),
+  is_pinned: z.boolean().default(false),
+  target_date: z
+    .string()
+    .trim()
+    .optional()
+    .refine((v) => !v || v.length === 0 || ISO_DATE_RE.test(v), {
+      message: "รูปแบบวันที่ไม่ถูกต้อง",
+    })
+    .transform((v) => (v && v.length > 0 ? v : null)),
+  day_of_week: z
+    .union([z.coerce.number().int().min(1).max(5), z.literal(""), z.null()])
+    .optional()
+    .transform((v) => (typeof v === "number" ? v : null)),
+  period_no: z
+    .union([z.coerce.number().int().min(1).max(10), z.literal(""), z.null()])
+    .optional()
+    .transform((v) => (typeof v === "number" ? v : null)),
+  subject_code: optionalTrimmed(40),
+  room_label: optionalTrimmed(80),
+  building_room: optionalTrimmed(60),
+  classroom_id: optionalUuid,
+  lesson_id: optionalUuid,
+  attachments: z.array(boardAttachmentSchema).max(10).default([]),
+});
+
+export const boardCommentSchema = z.object({
+  post_id: z.string().uuid("รหัสโพสต์ไม่ถูกต้อง"),
+  content: z.string().trim().min(1, "กรุณาพิมพ์ข้อความคอมเมนต์").max(3000),
+  attachments: z.array(boardAttachmentSchema).max(5).default([]),
+});
+
+export type BoardPostInput = z.input<typeof boardPostSchema>;
+export type BoardCommentInput = z.input<typeof boardCommentSchema>;

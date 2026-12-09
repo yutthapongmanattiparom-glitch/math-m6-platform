@@ -69,6 +69,21 @@ export type TeacherBoardCategory =
   | "task_handoff"
   | "general";
 export type TeacherBoardStatus = "open" | "claimed" | "closed";
+export type MathToolCategory =
+  | "graph_geometry"
+  | "calculus_stats"
+  | "practice_game"
+  | "teacher_utility"
+  | "general";
+export type MathToolStatus = "ready" | "beta" | "coming_soon";
+export type MathToolIconName =
+  | "wrench"
+  | "calculator"
+  | "line-chart"
+  | "sparkles"
+  | "gamepad-2"
+  | "compass"
+  | "layers";
 
 export type Json =
   | string
@@ -1720,6 +1735,63 @@ export type Database = {
           author_id?: string;
           content?: string;
           attachments?: Json;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      math_additional_tools: {
+        Row: {
+          id: string;
+          title: string;
+          subtitle: string | null;
+          category: MathToolCategory;
+          status: MathToolStatus;
+          description: string;
+          features: string[];
+          tool_url: string | null;
+          open_in_new_tab: boolean;
+          icon_name: MathToolIconName;
+          expected_release: string | null;
+          display_order: number;
+          is_visible: boolean;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          title: string;
+          subtitle?: string | null;
+          category?: MathToolCategory;
+          status?: MathToolStatus;
+          description: string;
+          features?: string[];
+          tool_url?: string | null;
+          open_in_new_tab?: boolean;
+          icon_name?: MathToolIconName;
+          expected_release?: string | null;
+          display_order?: number;
+          is_visible?: boolean;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          title?: string;
+          subtitle?: string | null;
+          category?: MathToolCategory;
+          status?: MathToolStatus;
+          description?: string;
+          features?: string[];
+          tool_url?: string | null;
+          open_in_new_tab?: boolean;
+          icon_name?: MathToolIconName;
+          expected_release?: string | null;
+          display_order?: number;
+          is_visible?: boolean;
+          created_by?: string | null;
           created_at?: string;
           updated_at?: string;
         };

@@ -20,6 +20,7 @@ import {
   RotateCcw,
   School,
   Users,
+  Wrench,
   X,
 } from "lucide-react";
 import { logoutAction } from "@/app/actions/auth";
@@ -113,6 +114,14 @@ export function DashboardHeader({
               badgeCount: 0,
             },
             {
+              href: "/tools",
+              label: "เครื่องมืออื่นๆ",
+              icon: Wrench,
+              active:
+                pathname === "/tools" || pathname.startsWith("/admin/tools"),
+              badgeCount: 0,
+            },
+            {
               href: "/teacher/users",
               label: "จัดการผู้ใช้",
               icon: Users,
@@ -163,6 +172,13 @@ export function DashboardHeader({
               icon: RotateCcw,
               active: pathname.startsWith("/student/mistakes"),
               badgeCount: unresolvedMistakesCount,
+            },
+            {
+              href: "/tools",
+              label: "เครื่องมืออื่นๆ",
+              icon: Wrench,
+              active: pathname === "/tools",
+              badgeCount: 0,
             },
             {
               href: "/about",

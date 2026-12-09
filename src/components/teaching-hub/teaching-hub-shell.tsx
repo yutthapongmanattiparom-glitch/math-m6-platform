@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React, { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   AlertTriangle,
@@ -10,12 +10,15 @@ import {
   LayoutDashboard,
   MessageSquareText,
 } from "lucide-react";
-import { BoardPhase2Placeholder } from "@/components/teaching-hub/board-phase2-placeholder";
+import { BoardTab } from "@/components/teaching-hub/board-tab";
 import { CalendarTab } from "@/components/teaching-hub/calendar-tab";
 import { OverviewTab } from "@/components/teaching-hub/overview-tab";
 import { TimetableTab } from "@/components/teaching-hub/timetable-tab";
 import type {
+  BoardCommentRow,
+  BoardPostRow,
   ClassroomOption,
+  LessonOption,
   LessonPacingNoteRow,
   TeacherSummary,
   TeachingCalendarEventRow,
@@ -33,28 +36,14 @@ interface TeachingHubShellProps {
   availableTerms: string[];
   teachers: TeacherSummary[];
   classrooms: ClassroomOption[];
+  lessons: LessonOption[];
   timetableSlots: TimetableSlotRow[];
   pacingNotes: LessonPacingNoteRow[];
   calendarEvents: TeachingCalendarEventRow[];
+  boardPosts: BoardPostRow[];
+  boardComments: BoardCommentRow[];
   migrationPending: boolean;
 }
-
-const HUB_TABS: ReadonlyArray<{
-  key: TeachingHubTabKey;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  badge?: string;
-}> = [
-  { key: "overview", label: "ภาพรวมวันนี้", icon: LayoutDashboard },
-  { key: "timetable", label: "ตารางสอนและคาบว่าง", icon: Clock },
-  { key: "calendar", label: "ปฏิทินและโน้ต", icon: CalendarDays },
-  {
-    key: "board",
-    label: "บอร์ดสนทนาและฝากคาบ",
-    icon: MessageSquareText,
-    badge: "เฟส 2",
-  },
-];
 
 export function TeachingHubShell({
   activeTab,
@@ -64,24 +53,73 @@ export function TeachingHubShell({
   availableTerms,
   teachers,
   classrooms,
+  lessons,
   timetableSlots,
   pacingNotes,
   calendarEvents,
+  boardPosts,
+  boardComments,
   migrationPending,
 }: TeachingHubShellProps) {
   const router = useRouter();
+  const [prefillBoardSlot, setPrefillBoardSlot] =
+    useState<TimetableSlotRow | null>(null);
 
   const mySlots = useMemo(
     () => timetableSlots.filter((s) => s.teacher_id === currentUserId),
     [timetableSlots, currentUserId]
   );
 
-  function navigateHub(nextTab: TeachingHubTabKey, nextTerm: string = selectedTerm) {
-    const params = new URLSearchParams();
-    params.set("tab", nextTab);
-    params.set("term", nextTerm);
-    router.push(`/teacher/teaching-hub?${params.toString()}`);
-  }
+  const openBoardCount = useMemo(
+    () =>
+      boardPosts.filter(
+        (p) =>
+          p.status === "open" &&
+          (p.category === "substitute_request" ||
+            p.category === "swap_request" ||
+            p.category === "task_handoff")
+      ).length,
+    [boardPosts]
+  );
+
+  const navigateHub = useCallback(
+    (nextTab: TeachingHubTabKey, nextTerm: string = selectedTerm) => {
+      const params = new URLSearchParams();
+      params.set("tab", nextTab);
+      params.set("term", nextTerm);
+      router.push(`/teacher/teaching-hub?${params.toString()}`);
+    },
+    [router, selectedTerm]
+  );
+
+  const handleRequestSubstitute = useCallback(
+    (slot: TimetableSlotRow) => {
+      setPrefillBoardSlot(slot);
+      navigateHub("board");
+    },
+    [navigateHub]
+  );
+
+  const handleConsumePrefill = useCallback(() => {
+    setPrefillBoardSlot(null);
+  }, []);
+
+  const hubTabs: ReadonlyArray<{
+    key: TeachingHubTabKey;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+    badgeCount?: number;
+  }> = [
+    { key: "overview", label: "ภาพรวมวันนี้", icon: LayoutDashboard },
+    { key: "timetable", label: "ตารางสอนและคาบว่าง", icon: Clock },
+    { key: "calendar", label: "ปฏิทินและโน้ต", icon: CalendarDays },
+    {
+      key: "board",
+      label: "บอร์ดสนทนาและฝากคาบ",
+      icon: MessageSquareText,
+      badgeCount: openBoardCount,
+    },
+  ];
 
   return (
     <div className="min-w-0 space-y-6 pb-12">
@@ -97,7 +135,7 @@ export function TeachingHubShell({
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
             ศูนย์รวมตารางสอนรายบุคคล (รองรับ 30+ คาบ/สัปดาห์) ตารางเทียบคาบว่างทั้งทีม
-            บันทึกจุดที่สอนค้างไว้ และปฏิทินกิจกรรมกลุ่มสาระฯ
+            บันทึกจุดที่สอนค้างไว้ ปฏิทินกิจกรรม และบอร์ดสนทนาฝากคาบสอน
           </p>
         </div>
 
@@ -132,7 +170,7 @@ export function TeachingHubShell({
               <code className="rounded bg-amber-100 px-1.5 py-0.5 font-mono text-[13px]">
                 supabase/migrations/20260427_teacher_operations_hub.sql
               </code>{" "}
-              ไปรันใน Supabase SQL Editor เพื่อเปิดใช้งานการบันทึกตารางสอน โน้ต และปฏิทิน
+              ไปรันใน Supabase SQL Editor เพื่อเปิดใช้งานครบทุกแท็บ
             </p>
           </div>
         </div>
@@ -141,7 +179,7 @@ export function TeachingHubShell({
       {/* 4-Tab Navigation Bar */}
       <div className="overflow-x-auto">
         <div className="inline-flex min-w-full gap-1.5 rounded-2xl border border-border bg-card p-1.5 sm:min-w-0">
-          {HUB_TABS.map((tab) => {
+          {hubTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.key;
             return (
@@ -158,16 +196,16 @@ export function TeachingHubShell({
               >
                 <Icon className="h-4 w-4 shrink-0" />
                 <span>{tab.label}</span>
-                {tab.badge ? (
+                {tab.badgeCount && tab.badgeCount > 0 ? (
                   <span
                     className={cn(
-                      "rounded-full px-2 py-0.5 text-[12px] font-semibold",
+                      "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[12px] font-bold tabular-nums",
                       isActive
-                        ? "bg-white/20 text-white"
-                        : "bg-secondary text-muted-foreground"
+                        ? "bg-white/25 text-white"
+                        : "bg-rose-500 text-white"
                     )}
                   >
-                    {tab.badge}
+                    {tab.badgeCount}
                   </span>
                 ) : null}
               </button>
@@ -184,6 +222,8 @@ export function TeachingHubShell({
           mySlots={mySlots}
           pacingNotes={pacingNotes}
           calendarEvents={calendarEvents}
+          boardPosts={boardPosts}
+          teachers={teachers}
           classrooms={classrooms}
           onSwitchTab={(tab) => navigateHub(tab)}
         />
@@ -198,6 +238,7 @@ export function TeachingHubShell({
           teachers={teachers}
           classrooms={classrooms}
           allSlots={timetableSlots}
+          onRequestSubstitute={handleRequestSubstitute}
         />
       ) : null}
 
@@ -209,7 +250,22 @@ export function TeachingHubShell({
         />
       ) : null}
 
-      {activeTab === "board" ? <BoardPhase2Placeholder /> : null}
+      {activeTab === "board" ? (
+        <BoardTab
+          currentUserId={currentUserId}
+          currentRole={currentRole}
+          selectedTerm={selectedTerm}
+          teachers={teachers}
+          classrooms={classrooms}
+          lessons={lessons}
+          allSlots={timetableSlots}
+          mySlots={mySlots}
+          posts={boardPosts}
+          comments={boardComments}
+          prefillSlot={prefillBoardSlot}
+          onConsumePrefill={handleConsumePrefill}
+        />
+      ) : null}
     </div>
   );
 }

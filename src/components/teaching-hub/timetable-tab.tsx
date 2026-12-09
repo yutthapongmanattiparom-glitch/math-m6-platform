@@ -8,6 +8,7 @@ import {
   ClipboardCopy,
   Copy,
   Grid2X2,
+  HandHelping,
   Loader2,
   Plus,
   Save,
@@ -45,6 +46,7 @@ interface TimetableTabProps {
   teachers: TeacherSummary[];
   classrooms: ClassroomOption[];
   allSlots: TimetableSlotRow[];
+  onRequestSubstitute?: (slot: TimetableSlotRow) => void;
 }
 
 type TimetableViewMode = "mine" | "colleague" | "team_matrix";
@@ -74,6 +76,7 @@ export function TimetableTab({
   teachers,
   classrooms,
   allSlots,
+  onRequestSubstitute,
 }: TimetableTabProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
@@ -635,17 +638,33 @@ export function TimetableTab({
                                 </div>
 
                                 {canEditActiveTeacher && !copiedSlot ? (
-                                  <button
-                                    type="button"
-                                    title="คัดลอกช่องนี้ไปวางคาบอื่น"
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      setCopiedSlot(slot);
-                                    }}
-                                    className="cursor-pointer rounded-md bg-white/80 p-1 text-muted-foreground opacity-0 transition-opacity hover:text-[#1E40AF] group-hover:opacity-100"
-                                  >
-                                    <ClipboardCopy className="h-3.5 w-3.5" />
-                                  </button>
+                                  <div className="flex items-center gap-0.5 opacity-0 transition-opacity group-hover:opacity-100">
+                                    {viewMode === "mine" &&
+                                    onRequestSubstitute ? (
+                                      <button
+                                        type="button"
+                                        title="ฝากสอนคาบนี้"
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          onRequestSubstitute(slot);
+                                        }}
+                                        className="cursor-pointer rounded-md bg-white/85 p-1 text-rose-600 hover:bg-rose-50"
+                                      >
+                                        <HandHelping className="h-3.5 w-3.5" />
+                                      </button>
+                                    ) : null}
+                                    <button
+                                      type="button"
+                                      title="คัดลอกช่องนี้ไปวางคาบอื่น"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setCopiedSlot(slot);
+                                      }}
+                                      className="cursor-pointer rounded-md bg-white/85 p-1 text-muted-foreground hover:text-[#1E40AF]"
+                                    >
+                                      <ClipboardCopy className="h-3.5 w-3.5" />
+                                    </button>
+                                  </div>
                                 ) : null}
                               </div>
                             </div>
@@ -720,7 +739,19 @@ export function TimetableTab({
                       </div>
 
                       {canEditActiveTeacher ? (
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {slot && viewMode === "mine" && onRequestSubstitute ? (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              className="min-h-[40px] gap-1 bg-white text-[13px] text-rose-700 hover:bg-rose-50"
+                              onClick={() => onRequestSubstitute(slot)}
+                            >
+                              <HandHelping className="h-3.5 w-3.5" />
+                              ฝากสอนคาบนี้
+                            </Button>
+                          ) : null}
                           {slot ? (
                             <Button
                               type="button"
@@ -1223,16 +1254,38 @@ export function TimetableTab({
 
             <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
               {slotForm.existingId ? (
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={isPending}
-                  onClick={handleDeleteSlot}
-                  className="min-h-[44px] gap-1.5 text-sm text-destructive hover:bg-destructive/10 hover:text-destructive"
-                >
-                  <Trash2 className="h-4 w-4" />
-                  ลบคาบนี้
-                </Button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={isPending}
+                    onClick={handleDeleteSlot}
+                    className="min-h-[44px] gap-1.5 text-sm text-destructive hover:bg-destructive/10 hover:text-destructive"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                    ลบคาบนี้
+                  </Button>
+                  {viewMode === "mine" && onRequestSubstitute ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={isPending}
+                      onClick={() => {
+                        const existing = slotLookup.get(
+                          `${slotForm.day_of_week}-${slotForm.period_no}`
+                        );
+                        if (existing) {
+                          setSlotForm(null);
+                          onRequestSubstitute(existing);
+                        }
+                      }}
+                      className="min-h-[44px] gap-1.5 border-rose-300 bg-rose-50/70 text-sm text-rose-800 hover:bg-rose-100"
+                    >
+                      <HandHelping className="h-4 w-4" />
+                      ฝากสอนคาบนี้
+                    </Button>
+                  ) : null}
+                </div>
               ) : (
                 <div />
               )}

@@ -1,6 +1,9 @@
 import type {
   CalendarEventCategory,
   Database,
+  Json,
+  TeacherBoardCategory,
+  TeacherBoardStatus,
   TimetableSlotType,
 } from "@/types/database";
 
@@ -10,6 +13,23 @@ export type LessonPacingNoteRow =
   Database["public"]["Tables"]["teacher_lesson_pacing_notes"]["Row"];
 export type TeachingCalendarEventRow =
   Database["public"]["Tables"]["teaching_calendar_events"]["Row"];
+export type BoardPostRow =
+  Database["public"]["Tables"]["teacher_board_posts"]["Row"];
+export type BoardCommentRow =
+  Database["public"]["Tables"]["teacher_board_comments"]["Row"];
+
+export interface BoardAttachment {
+  fileId: string;
+  name: string;
+  mimeType: string;
+  size: number;
+}
+
+export interface LessonOption {
+  id: string;
+  title: string;
+  is_published: boolean;
+}
 
 export interface TeacherSummary {
   id: string;
@@ -304,4 +324,89 @@ export function diffDaysFromToday(
   const targetUtc = Date.UTC(ty ?? 2026, (tm ?? 1) - 1, td ?? 1);
   const todayUtc = Date.UTC(cy ?? 2026, (cm ?? 1) - 1, cd ?? 1);
   return Math.round((targetUtc - todayUtc) / 86_400_000);
+}
+
+export const BOARD_CATEGORY_META: Record<
+  TeacherBoardCategory,
+  { label: string; badgeClass: string; borderClass: string }
+> = {
+  substitute_request: {
+    label: "ฝากคาบสอน",
+    badgeClass: "border-rose-300 bg-rose-50 text-rose-800",
+    borderClass: "border-l-rose-500",
+  },
+  swap_request: {
+    label: "แลกคาบสอน",
+    badgeClass: "border-amber-300 bg-amber-50 text-amber-800",
+    borderClass: "border-l-amber-500",
+  },
+  task_handoff: {
+    label: "ฝากงาน / คุมสอบ",
+    badgeClass: "border-sky-300 bg-sky-50 text-sky-800",
+    borderClass: "border-l-sky-600",
+  },
+  general: {
+    label: "พูดคุยทั่วไป",
+    badgeClass: "border-[#1E40AF]/25 bg-[#EFF6FF] text-[#1E40AF]",
+    borderClass: "border-l-[#1E40AF]",
+  },
+};
+
+export const BOARD_STATUS_META: Record<
+  TeacherBoardStatus,
+  { label: string; badgeClass: string }
+> = {
+  open: {
+    label: "เปิดรับ",
+    badgeClass: "border-amber-300 bg-amber-50 text-amber-800",
+  },
+  claimed: {
+    label: "มีคนรับแล้ว",
+    badgeClass: "border-emerald-300 bg-emerald-50 text-emerald-800",
+  },
+  closed: {
+    label: "ปิดแล้ว",
+    badgeClass: "border-slate-300 bg-slate-100 text-slate-700",
+  },
+};
+
+export function parseBoardAttachments(raw: Json | null | undefined): BoardAttachment[] {
+  if (!Array.isArray(raw)) return [];
+  const results: BoardAttachment[] = [];
+  for (const item of raw) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+    const obj = item as Record<string, unknown>;
+    if (
+      typeof obj.fileId === "string" &&
+      obj.fileId.length > 0 &&
+      typeof obj.name === "string"
+    ) {
+      results.push({
+        fileId: obj.fileId,
+        name: obj.name,
+        mimeType:
+          typeof obj.mimeType === "string"
+            ? obj.mimeType
+            : "application/octet-stream",
+        size: typeof obj.size === "number" ? obj.size : 0,
+      });
+    }
+  }
+  return results;
+}
+
+export function formatThaiDateTime(isoString: string | null | undefined): string {
+  if (!isoString) return "-";
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return isoString;
+  const parts = new Intl.DateTimeFormat("th-TH", {
+    timeZone: "Asia/Bangkok",
+    day: "numeric",
+    month: "short",
+    year: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(date);
+  return `${parts} น.`;
 }
