@@ -1,9 +1,13 @@
 import Link from "next/link";
-import { ArrowRight, BookOpen, Calendar, CheckCircle2 } from "lucide-react";
+import { ArrowRight, BookOpen, Calendar, CheckCircle2, FolderOpen } from "lucide-react";
 import {
   StudentMasteryCard,
   type StudentTopicMasteryItem,
 } from "@/components/analytics/student-mastery-card";
+import {
+  DiagramBlockReveal,
+  DottedConnector,
+} from "@/components/motion/slide-stage";
 import { JoinClassroomForm } from "@/components/student/join-classroom-form";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -183,35 +187,60 @@ export default async function StudentDashboardPage() {
   }
 
   return (
-    <div className="space-y-8">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          แดชบอร์ดนักเรียน
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          เข้าร่วมห้องเรียนและติดตามรายวิชาคณิตศาสตร์ ม.6 ของคุณ
-        </p>
-      </div>
+    <div className="space-y-6">
+      {/* Editorial Header + Folder Accent Summary */}
+      <DiagramBlockReveal delayMs={0} direction="up">
+        <div className="diagram-box-royal flex flex-wrap items-center justify-between gap-4 p-6">
+          <div>
+            <span className="decision-block inline-flex px-2.5 py-0.5 font-geist text-xs uppercase tracking-wider">
+              STUDENT WORKSPACE • 2/2569
+            </span>
+            <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#1E293B]">
+              แดชบอร์ดนักเรียน
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              เข้าร่วมห้องเรียน ตรวจสอบเวลาเรียน และติดตามรายวิชาคณิตศาสตร์ ม.6 ของคุณ
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <div className="folder-accent-block px-4 py-2.5 text-center">
+              <p className="font-geist text-2xl font-bold tabular-nums text-[#1E293B]">
+                {enrolledClassrooms.length}
+              </p>
+              <p className="text-xs font-bold text-[#1E293B]">ห้องเรียนที่เข้าร่วม</p>
+            </div>
+          </div>
+        </div>
+      </DiagramBlockReveal>
 
-      <StudentMasteryCard items={masteryItems} />
+      <DottedConnector direction="down" />
 
-      <JoinClassroomForm />
+      <DiagramBlockReveal delayMs={80} direction="up">
+        <StudentMasteryCard items={masteryItems} />
+      </DiagramBlockReveal>
+
+      <DiagramBlockReveal delayMs={140} direction="up">
+        <JoinClassroomForm />
+      </DiagramBlockReveal>
+
+      <DottedConnector direction="down" />
 
       <section className="space-y-4">
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-foreground">
-            ห้องเรียนที่เข้าร่วมแล้ว ({enrolledClassrooms.length})
-          </h2>
+          <div className="folder-tab-notch">
+            <FolderOpen className="h-3.5 w-3.5" />
+            <span>ห้องเรียนที่เข้าร่วมแล้ว ({enrolledClassrooms.length})</span>
+          </div>
         </div>
 
         {enrolledClassrooms.length === 0 ? (
           <Card className="border-dashed py-10 text-center">
             <CardContent className="flex flex-col items-center gap-3 pt-4">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full border-[1.5px] border-[#2B2D2F] bg-white text-[#1E40AF]">
                 <BookOpen className="h-6 w-6" />
               </div>
               <div className="space-y-1">
-                <p className="text-base font-semibold text-slate-900">
+                <p className="text-base font-bold text-[#1E293B]">
                   คุณยังไม่ได้เข้าร่วมห้องเรียนใด
                 </p>
                 <p className="text-sm text-muted-foreground">
@@ -225,7 +254,7 @@ export default async function StudentDashboardPage() {
             {enrolledClassrooms.map((classroom) => (
               <Card
                 key={classroom.id}
-                className="transition-[border-color,box-shadow] duration-150 hover:border-primary/35 hover:shadow-sm"
+                className="transition-all duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0_#1E293B]"
               >
                 <CardHeader className="space-y-2">
                   <div className="flex items-start justify-between gap-2">
@@ -237,7 +266,7 @@ export default async function StudentDashboardPage() {
                       <span>เข้าร่วมแล้ว</span>
                     </Badge>
                   </div>
-                  <CardDescription className="flex items-center gap-1.5">
+                  <CardDescription className="flex items-center gap-1.5 font-medium">
                     <Calendar className="h-3.5 w-3.5" />
                     <span>
                       ภาคเรียนที่ {classroom.semester}/{classroom.academicYear}
@@ -249,7 +278,7 @@ export default async function StudentDashboardPage() {
                     วันที่เข้าร่วม: {formatThaiDate(classroom.enrolledAt)}
                   </p>
                   <Link href={`/student/classrooms/${classroom.id}`}>
-                    <Button size="sm" variant="outline">
+                    <Button size="sm">
                       <span>เข้าห้องเรียน</span>
                       <ArrowRight className="h-3.5 w-3.5" />
                     </Button>

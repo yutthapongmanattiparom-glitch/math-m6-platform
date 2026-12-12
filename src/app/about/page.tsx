@@ -16,10 +16,14 @@ import {
   Users,
 } from "lucide-react";
 import { AboutFaqAccordion } from "@/components/about/about-faq-accordion";
+import { AppShell } from "@/components/layout/app-shell";
 import { DashboardHeader } from "@/components/layout/dashboard-header";
 import { MathContent } from "@/components/math/math-content";
+import {
+  DiagramBlockReveal,
+  DottedConnector,
+} from "@/components/motion/slide-stage";
 import { Button } from "@/components/ui/button";
-import { SchoolLogo } from "@/components/ui/school-logo";
 import {
   getPublicAboutData,
   getSafeExternalUrl,
@@ -104,95 +108,98 @@ export default async function AboutPage() {
   );
 
   const pageBody = (
-    <div className="min-w-0 space-y-10 pb-12">
+    <div className="min-w-0 space-y-8 pb-12">
       {/* Section 1: Department Intro, Mission & Grading 30-20-20-30 */}
-      <section className="min-w-0 overflow-hidden rounded-2xl border border-border bg-card shadow-xs">
-        <div className="border-b border-border bg-gradient-to-br from-[#EFF6FF] via-card to-card px-6 py-8 sm:px-8 sm:py-10">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="flex min-w-0 items-center gap-4">
-              <SchoolLogo size="lg" />
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-[#1E40AF]">
-                  {settings.department_name}
-                </p>
-                <p className="text-base font-bold text-foreground sm:text-lg">
-                  {settings.school_name}
-                </p>
-              </div>
-            </div>
-
-            {isAdmin ? (
-              <Link href="/admin/about">
-                <Button className="min-h-[44px] gap-2 text-sm">
-                  <Settings className="h-4 w-4" />
-                  จัดการข้อมูลหน้าเกี่ยวกับเรา
-                </Button>
-              </Link>
-            ) : null}
-          </div>
-
-          <h1 className="mt-6 text-2xl font-bold leading-snug tracking-tight text-foreground sm:text-3xl">
-            {settings.hero_title}
-          </h1>
-          <p className="mt-3 max-w-4xl text-base leading-relaxed text-muted-foreground">
-            {settings.hero_description}
-          </p>
-        </div>
-
-        <div className="grid gap-6 p-6 sm:p-8 lg:grid-cols-12">
-          {/* Mission */}
-          <div className="min-w-0 rounded-xl border border-border bg-background/70 p-5 lg:col-span-5">
-            <div className="flex items-center gap-2.5">
-              <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#EFF6FF] text-[#1E40AF]">
-                <Target className="h-5 w-5" />
-              </span>
-              <h2 className="text-lg font-bold text-foreground">
-                พันธกิจและเป้าหมายการเรียนรู้
-              </h2>
-            </div>
-            <div className="mt-3.5 text-[15px] leading-relaxed text-muted-foreground">
-              <MathContent content={settings.mission_text} />
-            </div>
-          </div>
-
-          {/* Grading 30-20-20-30 */}
-          <div className="min-w-0 rounded-xl border border-[#1E40AF]/20 bg-[#EFF6FF]/45 p-5 lg:col-span-7">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#1E40AF] text-white">
-                  <Sparkles className="h-5 w-5" />
-                </span>
-                <h2 className="text-lg font-bold text-foreground">
-                  โครงสร้างการวัดผล 30-20-20-30 และเกณฑ์เวลาเรียน
-                </h2>
-              </div>
-              <span className="rounded-full border border-[#1E40AF]/25 bg-white px-3 py-1 text-[13px] font-semibold text-[#1E40AF]">
-                รวม 100 คะแนน • เวลาเรียน ≥ 80%
-              </span>
-            </div>
-
-            <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-              {GRADING_PILLARS.map((item) => (
-                <div
-                  key={item.label}
-                  className="rounded-lg border border-border bg-card px-3 py-3 text-center"
-                >
-                  <p className="text-2xl font-bold tabular-nums text-[#1E40AF]">
-                    {item.score}
+      <DiagramBlockReveal delayMs={0} direction="up">
+        <section className="diagram-box-royal min-w-0 overflow-hidden">
+          <div className="border-b-[1.5px] border-[#2B2D2F] bg-[#ECEEEB]/60 px-6 py-7 sm:px-8">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="flex min-w-0 items-center gap-4">
+                <div className="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-[3px] border-[1.5px] border-[#2B2D2F] bg-white p-1">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/images/skt-math-logo-mark.png"
+                    alt="SKT Math Academic Logo"
+                    className="h-full w-full object-contain"
+                  />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-bold text-[#1E40AF]">
+                    {settings.department_name}
                   </p>
-                  <p className="mt-0.5 text-[13px] font-medium text-muted-foreground">
-                    {item.label}
+                  <p className="text-base font-bold text-[#1E293B] sm:text-lg">
+                    {settings.school_name}
                   </p>
                 </div>
-              ))}
+              </div>
+
+              {isAdmin ? (
+                <Link href="/admin/about">
+                  <Button className="min-h-[44px] gap-2 text-sm">
+                    <Settings className="h-4 w-4" />
+                    จัดการข้อมูลหน้าเกี่ยวกับเรา
+                  </Button>
+                </Link>
+              ) : null}
             </div>
 
-            <div className="mt-4 text-[15px] leading-relaxed text-foreground/90">
-              <MathContent content={settings.grading_overview_text} />
+            <h1 className="mt-5 text-2xl font-bold leading-snug tracking-tight text-[#1E293B] sm:text-3xl">
+              {settings.hero_title}
+            </h1>
+            <p className="mt-2.5 max-w-4xl text-[15px] leading-relaxed text-muted-foreground">
+              {settings.hero_description}
+            </p>
+          </div>
+
+          <div className="grid gap-6 p-6 sm:p-8 lg:grid-cols-12">
+            {/* Mission */}
+            <div className="diagram-box min-w-0 p-5 lg:col-span-5">
+              <div className="flex items-center gap-2.5">
+                <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#2B2D2F] bg-white text-[#1E40AF]">
+                  <Target className="h-4 w-4" />
+                </span>
+                <h2 className="text-lg font-bold text-[#1E293B]">
+                  พันธกิจและเป้าหมายการเรียนรู้
+                </h2>
+              </div>
+              <div className="mt-3.5 text-[15px] leading-relaxed text-muted-foreground">
+                <MathContent content={settings.mission_text} />
+              </div>
+            </div>
+
+            {/* Grading 30-20-20-30 inside Folder Accent Block */}
+            <div className="min-w-0 lg:col-span-7">
+              <div className="folder-tab-notch">
+                <Sparkles className="h-3.5 w-3.5" />
+                <span>เกณฑ์การวัดผล 30-20-20-30 • เวลาเรียน ≥ 80%</span>
+              </div>
+              <div className="folder-accent-block p-5">
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                  {GRADING_PILLARS.map((item) => (
+                    <div
+                      key={item.label}
+                      className="diagram-box px-3 py-3 text-center"
+                    >
+                      <p className="font-geist text-2xl font-bold tabular-nums text-[#1E40AF]">
+                        {item.score}
+                      </p>
+                      <p className="mt-0.5 text-[13px] font-semibold text-[#1E293B]">
+                        {item.label}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="mt-4 text-[15px] leading-relaxed text-[#1E293B]">
+                  <MathContent content={settings.grading_overview_text} />
+                </div>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
+      </DiagramBlockReveal>
+
+      <DottedConnector direction="down" />
 
       {/* Section 2: Teacher Profiles Directory */}
       <section className="min-w-0 space-y-5">
@@ -520,69 +527,10 @@ export default async function AboutPage() {
     );
   }
 
-  // Public visitor: render with clean public Top Navigation & Footer
+  // Public visitor: render inside AppShell (Left Editorial Sidebar 236px for pathname !== "/")
   return (
-    <main className="min-h-screen bg-background text-foreground">
-      <div className="border-b border-border bg-card">
-        <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8">
-          <Link
-            href="/"
-            className="flex min-w-0 items-center gap-3.5 transition-opacity hover:opacity-90"
-          >
-            <SchoolLogo size="md" />
-            <div className="min-w-0">
-              <p className="text-lg font-bold tracking-tight text-foreground">
-                คณิตศาสตร์ ม.6
-              </p>
-              <p className="text-sm text-muted-foreground">
-                {settings.school_name}
-              </p>
-            </div>
-          </Link>
-
-          <nav
-            aria-label="เมนูลัดหน้าแรก"
-            className="flex flex-wrap items-center gap-2.5"
-          >
-            <Link
-              href="/"
-              className="rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-            >
-              หน้าแรก
-            </Link>
-            <Link
-              href="/about"
-              aria-current="page"
-              className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-foreground"
-            >
-              เกี่ยวกับเรา
-            </Link>
-            <Link href="/login">
-              <Button variant="outline" size="sm" className="text-sm">
-                เข้าสู่ระบบ
-              </Button>
-            </Link>
-            <Link href="/register">
-              <Button size="sm" className="text-sm">
-                ลงทะเบียนใช้งาน
-              </Button>
-            </Link>
-          </nav>
-        </header>
-      </div>
-
-      <div className="mx-auto min-w-0 max-w-6xl px-4 pt-8 sm:px-6 lg:px-8">
-        {pageBody}
-      </div>
-
-      <footer className="border-t border-border bg-card py-8">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 text-sm text-muted-foreground sm:flex-row sm:px-6 lg:px-8">
-          <p className="font-medium text-foreground">
-            แพลตฟอร์มการเรียนรู้คณิตศาสตร์ ม.6 • {settings.school_name}
-          </p>
-          <p>ออกแบบเพื่อความสบายตาในการอ่านสมการและการวัดผลรายบุคคล</p>
-        </div>
-      </footer>
-    </main>
+    <AppShell schoolName={settings.school_name}>
+      <div className="mx-auto min-w-0 max-w-6xl">{pageBody}</div>
+    </AppShell>
   );
 }

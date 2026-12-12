@@ -17,13 +17,13 @@ export default async function AdminAboutPage() {
   return (
     <div className="min-w-0 space-y-6 pb-12">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-6 shadow-2xs">
+      <div className="diagram-box-royal flex flex-wrap items-center justify-between gap-4 p-6">
         <div className="min-w-0">
-          <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#1E40AF]">
-            <Settings className="h-4 w-4" />
-            ผู้ดูแลระบบ (Admin Only)
+          <div className="decision-block inline-flex items-center gap-2 px-2.5 py-0.5 font-geist text-xs uppercase tracking-wider">
+            <Settings className="h-3.5 w-3.5 text-[#E8C684]" />
+            ADMIN ONLY • ABOUT CMS
           </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#1E293B]">
             จัดการข้อมูลหน้า &ldquo;เกี่ยวกับเรา&rdquo;
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">

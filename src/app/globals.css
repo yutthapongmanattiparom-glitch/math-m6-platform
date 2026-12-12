@@ -4,8 +4,9 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: var(--font-noto-sans-thai), var(--font-ibm-plex-sans-thai), ui-sans-serif, system-ui, sans-serif;
-  --font-headline: var(--font-ibm-plex-sans-thai), var(--font-noto-sans-thai), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-ibm-plex-sans-thai), var(--font-noto-sans-thai), var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-headline: var(--font-ibm-plex-sans-thai), var(--font-geist), var(--font-noto-sans-thai), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-geist), var(--font-ibm-plex-sans-thai), ui-sans-serif, system-ui, sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -25,38 +26,51 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --radius-sm: 4px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 24px;
+  --color-editorial-canvas: var(--editorial-canvas);
+  --color-editorial-ink: var(--editorial-ink);
+  --color-editorial-folder: var(--editorial-folder);
+  --color-editorial-royal: var(--editorial-royal);
+  --radius-sm: 3px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+  --radius-xl: 8px;
 }
 
 /*
- * SKT Math Academic — Stitch Design System
- * Academic Royal Blue (#1E40AF) primary, Sky Cyan (#0284C7) subtle accent,
- * Cool Slate Canvas (#F8FAFC), pure white elevated cards (#FFFFFF),
- * crisp 1px ghost borders (#CBD5E1), and dual Thai typography (IBM Plex Sans Thai + Noto Sans Thai).
+ * SKT Math Academic — Editorial Flowchart & Presentation UI (Phase 1)
+ * Architectural Canvas (#ECEEEB) + subtle 1px engineering grid lines,
+ * sharp 1.5px Diagram Boxes (#FFFFFF + #1E40AF / #2B2D2F),
+ * Folder Accent Blocks (#E8C684) with tab notch,
+ * solid Decision Blocks (#2B2D2F / #1E40AF),
+ * Typography: IBM Plex Sans Thai + Noto Sans Thai + Geist (numbers/English).
  */
 :root {
-  --radius: 0.75rem;
-  --background: #F8FAFC;
-  --foreground: #0F172A;
+  --radius: 0.1875rem; /* 3px crisp editorial corner */
+  --editorial-canvas: #ECEEEB;
+  --editorial-grid-line: rgba(30, 41, 59, 0.07);
+  --editorial-ink: #2B2D2F;
+  --editorial-folder: #E8C684;
+  --editorial-folder-ink: #1E293B;
+  --editorial-royal: #1E40AF;
+
+  --background: #ECEEEB;
+  --foreground: #1E293B;
   --card: #FFFFFF;
-  --card-foreground: #0F172A;
+  --card-foreground: #1E293B;
   --popover: #FFFFFF;
-  --popover-foreground: #0F172A;
+  --popover-foreground: #1E293B;
   --primary: #1E40AF;
   --primary-foreground: #FFFFFF;
-  --secondary: #F1F5F9;
-  --secondary-foreground: #0F172A;
-  --muted: #F1F5F9;
+  --secondary: #E4E7E3;
+  --secondary-foreground: #1E293B;
+  --muted: #E4E7E3;
   --muted-foreground: #475569;
   --accent: #DBEAFE;
   --accent-foreground: #1E3A8A;
   --destructive: #BA1A1A;
   --destructive-foreground: #FFFFFF;
   --border: #CBD5E1;
-  --input: #CBD5E1;
+  --input: #94A3B8;
   --ring: #1E40AF;
   --sky-accent: #0284C7;
   --success: #059669;
@@ -75,29 +89,217 @@
   h2,
   h3,
   h4 {
-    font-family: var(--font-ibm-plex-sans-thai), var(--font-noto-sans-thai), ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-ibm-plex-sans-thai), var(--font-geist), var(--font-noto-sans-thai), ui-sans-serif, system-ui, sans-serif;
   }
 
-  /* Guarantee crisp, unobstructed mathematical rendering */
+  /* Guarantee crisp, unobstructed mathematical rendering & horizontal scroll on mobile */
   .katex {
-    color: #0F172A;
-    font-size: 1.06em;
+    color: #1E293B;
+    font-size: 1.08em;
   }
 
   .katex-display {
+    max-width: 100%;
     overflow-x: auto;
     overflow-y: hidden;
-    padding: 0.25rem 0;
+    padding: 0.4rem 0.25rem;
+    margin: 0.6rem 0;
+    -webkit-overflow-scrolling: touch;
   }
+
+  /* Crisp Editorial Table Headers across Teacher/Admin/Classroom tables (Folder Accent #E8C684) */
+  @media screen {
+    table thead th {
+      background-color: #E8C684 !important;
+      color: #1E293B !important;
+      font-weight: 700;
+      border-bottom: 1.5px solid #2B2D2F !important;
+      border-right: 1px solid rgba(43, 45, 47, 0.28);
+    }
+
+    table thead th:last-child {
+      border-right: none;
+    }
+
+    table thead th *,
+    table thead th span,
+    table thead th div,
+    table thead th p {
+      color: #1E293B;
+      font-weight: 700;
+    }
+
+    table thead th .text-muted-foreground,
+    table thead th small {
+      color: #334155 !important;
+      font-weight: 600;
+    }
+  }
+}
+
+/* =========================================================================
+ * Editorial Architectural Grid & Flowchart Primitives
+ * ========================================================================= */
+
+.editorial-canvas {
+  background-color: var(--editorial-canvas);
+  background-image:
+    linear-gradient(to right, var(--editorial-grid-line) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--editorial-grid-line) 1px, transparent 1px);
+  background-size: 28px 28px;
+}
+
+.font-geist {
+  font-family: var(--font-geist), var(--font-ibm-plex-sans-thai), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* Crisp Editorial Diagram Box (no fuzzy drop shadow) */
+.diagram-box {
+  background-color: #FFFFFF;
+  border: 1.5px solid #2B2D2F;
+  border-radius: 3px;
+}
+
+.diagram-box-royal {
+  background-color: #FFFFFF;
+  border: 1.5px solid #1E40AF;
+  border-radius: 3px;
+}
+
+/* Folder Accent Block (#E8C684) with top tab notch */
+.folder-accent-block {
+  position: relative;
+  background-color: #E8C684;
+  color: #1E293B;
+  border: 1.5px solid #2B2D2F;
+  border-radius: 3px;
+}
+
+.folder-tab-notch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  background-color: #E8C684;
+  color: #1E293B;
+  border-top: 1.5px solid #2B2D2F;
+  border-left: 1.5px solid #2B2D2F;
+  border-right: 1.5px solid #2B2D2F;
+  border-top-left-radius: 3px;
+  border-top-right-radius: 3px;
+  padding: 0.2rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  margin-bottom: -1.5px;
+  position: relative;
+  z-index: 1;
+}
+
+/* Solid Decision Block / Action Pill */
+.decision-block {
+  background-color: #2B2D2F;
+  color: #FFFFFF;
+  border: 1.5px solid #2B2D2F;
+  border-radius: 3px;
+  font-weight: 700;
+}
+
+.decision-block-royal {
+  background-color: #1E40AF;
+  color: #FFFFFF;
+  border: 1.5px solid #1E40AF;
+  border-radius: 3px;
+  font-weight: 700;
+}
+
+/* Dotted Connector Guide Lines (#1E40AF) */
+.dotted-connector-h {
+  border-top: 2px dotted #1E40AF;
+}
+
+.dotted-connector-v {
+  border-left: 2px dotted #1E40AF;
 }
 
 /* Subtle engineering graph-paper surface strictly for isolated math specimen boxes */
 .math-grid-surface {
   background-color: #F8FAFC;
   background-image:
-    linear-gradient(to right, rgba(30, 64, 175, 0.045) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(30, 64, 175, 0.045) 1px, transparent 1px);
+    linear-gradient(to right, rgba(30, 64, 175, 0.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(30, 64, 175, 0.055) 1px, transparent 1px);
   background-size: 20px 20px;
+}
+
+/* =========================================================================
+ * PowerPoint-Style Presentation Motion Keyframes (Lightweight CSS)
+ * ========================================================================= */
+
+@keyframes editorialPageSlideIn {
+  0% {
+    opacity: 0;
+    transform: translate3d(18px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes editorialBlockUp {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes editorialBlockLeft {
+  0% {
+    opacity: 0;
+    transform: translate3d(20px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes editorialBlockRight {
+  0% {
+    opacity: 0;
+    transform: translate3d(-20px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.animate-page-slide {
+  animation: editorialPageSlideIn 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-block-up {
+  animation: editorialBlockUp 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-block-left {
+  animation: editorialBlockLeft 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-block-right {
+  animation: editorialBlockRight 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Disable all animations during ?capture=1 */
+.capture-mode *,
+.capture-mode *::before,
+.capture-mode *::after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -117,8 +319,10 @@
     margin: 12mm;
   }
 
-  body {
+  body,
+  .editorial-canvas {
     background: #ffffff !important;
+    background-image: none !important;
     color: #000000 !important;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
@@ -140,5 +344,15 @@
   .print-avoid-break {
     break-inside: avoid;
     page-break-inside: avoid;
+  }
+
+  table thead th {
+    background-color: #F8FAFC !important;
+    color: #0F172A !important;
+    border-color: #0F172A !important;
+  }
+
+  table thead th * {
+    color: #0F172A !important;
   }
 }

@@ -5,6 +5,7 @@ import {
   type AnalyticsStudentOption,
   type AnalyticsTopicInfo,
 } from "@/components/analytics/teacher-topic-mastery";
+import { DiagramBlockReveal } from "@/components/motion/slide-stage";
 import { createClient } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -180,22 +181,45 @@ export default async function TeacherAnalyticsPage({
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-foreground">
-          วิเคราะห์ความถนัดรายบทเรียน (Topic Mastery)
-        </h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          ติดตามระดับความเข้าใจของนักเรียนแต่ละห้องและรายบุคคลแยกตามบทเรียนคณิตศาสตร์ ม.6
-        </p>
-      </div>
+      <DiagramBlockReveal delayMs={0} direction="up">
+        <div className="diagram-box-royal flex flex-wrap items-center justify-between gap-4 p-6">
+          <div>
+            <span className="decision-block inline-flex px-2.5 py-0.5 font-geist text-xs uppercase tracking-wider">
+              TOPIC MASTERY ANALYTICS • 2/2569
+            </span>
+            <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#1E293B]">
+              วิเคราะห์ความถนัดรายบทเรียน (Topic Mastery)
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              ติดตามระดับความเข้าใจของนักเรียนแต่ละห้องและรายบุคคลแยกตามบทเรียนคณิตศาสตร์ ม.6
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <div className="diagram-box px-4 py-2 text-center">
+              <p className="font-geist text-2xl font-bold tabular-nums text-[#1E40AF]">
+                {classroomList.length}
+              </p>
+              <p className="text-xs font-bold text-[#1E293B]">ห้องเรียน</p>
+            </div>
+            <div className="folder-accent-block px-4 py-2 text-center">
+              <p className="font-geist text-2xl font-bold tabular-nums text-[#1E293B]">
+                {topicInfos.length}
+              </p>
+              <p className="text-xs font-bold text-[#1E293B]">บทเรียน ม.6</p>
+            </div>
+          </div>
+        </div>
+      </DiagramBlockReveal>
 
-      <TeacherTopicMastery
-        classrooms={classroomList}
-        students={studentOptions}
-        topics={topicInfos}
-        slices={Array.from(sliceAgg.values())}
-        initialClassroomId={initialClassroomId}
-      />
+      <DiagramBlockReveal delayMs={80} direction="up">
+        <TeacherTopicMastery
+          classrooms={classroomList}
+          students={studentOptions}
+          topics={topicInfos}
+          slices={Array.from(sliceAgg.values())}
+          initialClassroomId={initialClassroomId}
+        />
+      </DiagramBlockReveal>
     </div>
   );
 }

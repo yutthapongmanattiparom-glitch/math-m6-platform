@@ -1,0 +1,891 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1440, initial-scale=1.0" />
+    <title>SKT Math Academic — 3D Cinematic Fly-through</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Instrument+Serif:ital@0;1&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      html,
+      body {
+        width: 1440px;
+        height: 1152px;
+        overflow: hidden;
+        background: #f6f8fa;
+        font-family: "Geist", -apple-system, BlinkMacSystemFont, sans-serif;
+      }
+      #stage {
+        position: relative;
+        width: 1440px;
+        height: 1152px;
+        overflow: hidden;
+      }
+      canvas#gl {
+        display: block;
+        width: 1440px;
+        height: 1152px;
+      }
+      /* Final Title Card Overlay (ONLY active >= 9.97s) */
+      #title-card {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-end;
+        padding-bottom: 112px;
+        opacity: 0;
+        transform: translateY(18px);
+      }
+      .title-brand-row {
+        display: inline-flex;
+        align-items: center;
+        gap: 14px;
+        padding: 10px 22px 10px 14px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.88);
+        border: 1px solid rgba(15, 23, 42, 0.08);
+        box-shadow: 0 10px 30px -12px rgba(15, 23, 42, 0.14);
+        margin-bottom: 24px;
+      }
+      #title-logo {
+        width: 34px;
+        height: 34px;
+        object-fit: contain;
+        display: block;
+      }
+      .title-brand-name {
+        font-family: "Geist", sans-serif;
+        font-weight: 500;
+        font-size: 20px;
+        letter-spacing: -0.015em;
+        color: #1e40af;
+      }
+      .title-headline {
+        font-family: "Geist", sans-serif;
+        font-weight: 500;
+        font-size: 62px;
+        line-height: 1.08;
+        letter-spacing: -0.03em;
+        color: #0f172a;
+        text-align: center;
+      }
+      .title-italic {
+        font-family: "Instrument Serif", Georgia, serif;
+        font-style: italic;
+        font-weight: 400;
+        font-size: 66px;
+        line-height: 1.1;
+        letter-spacing: -0.01em;
+        color: #1e40af;
+        text-align: center;
+        margin-top: 4px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="stage">
+      <canvas id="gl" width="1440" height="1152"></canvas>
+
+      <div id="title-card">
+        <div class="title-brand-row">
+          <img id="title-logo" alt="SKT Math Academic Logo" />
+          <span class="title-brand-name">SKT Math Academic</span>
+        </div>
+        <h1 class="title-headline">Master Grade 12 Mathematics</h1>
+        <p class="title-italic">with clarity and confidence.</p>
+      </div>
+    </div>
+
+    <script>
+      (function () {
+        const WIDTH = 1440;
+        const HEIGHT = 1152;
+        const DURATION = 14.5;
+
+        const canvas = document.getElementById("gl");
+        const titleCardEl = document.getElementById("title-card");
+        const titleLogoEl = document.getElementById("title-logo");
+
+        const gl = canvas.getContext("webgl2", {
+          antialias: true,
+          alpha: false,
+          preserveDrawingBuffer: true,
+          powerPreference: "high-performance",
+        });
+
+        if (!gl) {
+          throw new Error("WebGL2 is required for 3D Fly-through rendering.");
+        }
+
+        // -------------------------------------------------------------------
+        // Math utilities (mat4)
+        // -------------------------------------------------------------------
+        function clamp(x, a, b) {
+          return Math.max(a, Math.min(b, x));
+        }
+        function lerp(a, b, t) {
+          return a + (b - a) * t;
+        }
+        function smoothstep(edge0, edge1, x) {
+          const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+          return t * t * (3 - 2 * t);
+        }
+        function smootherstep(edge0, edge1, x) {
+          const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+          return t * t * t * (t * (t * 6 - 15) + 10);
+        }
+
+        function mat4Perspective(fovyRad, aspect, near, far) {
+          const f = 1.0 / Math.tan(fovyRad / 2);
+          const nf = 1 / (near - far);
+          return new Float32Array([
+            f / aspect, 0, 0, 0,
+            0, f, 0, 0,
+            0, 0, (far + near) * nf, -1,
+            0, 0, 2 * far * near * nf, 0,
+          ]);
+        }
+
+        function mat4LookAt(eye, center, up) {
+          let zx = eye[0] - center[0];
+          let zy = eye[1] - center[1];
+          let zz = eye[2] - center[2];
+          let zLen = Math.hypot(zx, zy, zz) || 1;
+          zx /= zLen; zy /= zLen; zz /= zLen;
+
+          let xx = up[1] * zz - up[2] * zy;
+          let xy = up[2] * zx - up[0] * zz;
+          let xz = up[0] * zy - up[1] * zx;
+          let xLen = Math.hypot(xx, xy, xz) || 1;
+          xx /= xLen; xy /= xLen; xz /= xLen;
+
+          const yx = zy * xz - zz * xy;
+          const yy = zz * xx - zx * xz;
+          const yz = zx * xy - zy * xx;
+
+          return new Float32Array([
+            xx, yx, zx, 0,
+            xy, yy, zy, 0,
+            xz, yz, zz, 0,
+            -(xx * eye[0] + xy * eye[1] + xz * eye[2]),
+            -(yx * eye[0] + yy * eye[1] + yz * eye[2]),
+            -(zx * eye[0] + zy * eye[1] + zz * eye[2]),
+            1,
+          ]);
+        }
+
+        function mat4Multiply(a, b) {
+          const out = new Float32Array(16);
+          for (let col = 0; col < 4; col++) {
+            for (let row = 0; row < 4; row++) {
+              out[col * 4 + row] =
+                a[0 * 4 + row] * b[col * 4 + 0] +
+                a[1 * 4 + row] * b[col * 4 + 1] +
+                a[2 * 4 + row] * b[col * 4 + 2] +
+                a[3 * 4 + row] * b[col * 4 + 3];
+            }
+          }
+          return out;
+        }
+
+        function mat4Model(tx, ty, tz, rx, ry, rz, sx, sy, sz) {
+          const cx = Math.cos(rx), sxr = Math.sin(rx);
+          const cy = Math.cos(ry), syr = Math.sin(ry);
+          const cz = Math.cos(rz), szr = Math.sin(rz);
+
+          // R = Rz * Ry * Rx, scaled by (sx, sy, sz), translated by (tx, ty, tz)
+          const m00 = cz * cy * sx;
+          const m01 = szr * cy * sx;
+          const m02 = -syr * sx;
+
+          const m10 = (cz * syr * sxr - szr * cx) * sy;
+          const m11 = (szr * syr * sxr + cz * cx) * sy;
+          const m12 = cy * sxr * sy;
+
+          const m20 = (cz * syr * cx + szr * sxr) * sz;
+          const m21 = (szr * syr * cx - cz * sxr) * sz;
+          const m22 = cy * cx * sz;
+
+          return new Float32Array([
+            m00, m01, m02, 0,
+            m10, m11, m12, 0,
+            m20, m21, m22, 0,
+            tx,  ty,  tz,  1,
+          ]);
+        }
+
+        // -------------------------------------------------------------------
+        // Shaders
+        // -------------------------------------------------------------------
+        function compileShader(type, source) {
+          const sh = gl.createShader(type);
+          gl.shaderSource(sh, source);
+          gl.compileShader(sh);
+          if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+            throw new Error(gl.getShaderInfoLog(sh) || "Shader compile failed");
+          }
+          return sh;
+        }
+
+        function createProgram(vsSrc, fsSrc) {
+          const prog = gl.createProgram();
+          gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, vsSrc));
+          gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, fsSrc));
+          gl.linkProgram(prog);
+          if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+            throw new Error(gl.getProgramInfoLog(prog) || "Program link failed");
+          }
+          return prog;
+        }
+
+        // 1. Studio Backdrop Shader (#f9fbfb center -> #f2f3f6 corners)
+        const bgProgram = createProgram(
+          `#version 300 es
+          in vec2 aPos;
+          out vec2 vUv;
+          void main() {
+            vUv = aPos * 0.5 + 0.5;
+            gl_Position = vec4(aPos, 0.999, 1.0);
+          }`,
+          `#version 300 es
+          precision highp float;
+          in vec2 vUv;
+          out vec4 fragColor;
+          void main() {
+            vec2 d = (vUv - 0.5) * vec2(1.25, 1.0);
+            float dist = clamp(length(d) * 1.35, 0.0, 1.0);
+            vec3 centerCol = vec3(0.9765, 0.9843, 0.9843); // #f9fbfb
+            vec3 cornerCol = vec3(0.9490, 0.9529, 0.9647); // #f2f3f6
+            vec3 col = mix(centerCol, cornerCol, smoothstep(0.0, 1.0, dist));
+            fragColor = vec4(col, 1.0);
+          }`
+        );
+
+        // 2. Textured 3D Quad Shader (rounded corners + subtle DoF/lighting)
+        const quadProgram = createProgram(
+          `#version 300 es
+          in vec3 aPos;
+          in vec2 aUv;
+          uniform mat4 uMvp;
+          out vec2 vUv;
+          void main() {
+            vUv = aUv;
+            gl_Position = uMvp * vec4(aPos, 1.0);
+          }`,
+          `#version 300 es
+          precision highp float;
+          in vec2 vUv;
+          uniform sampler2D uTex;
+          uniform float uOpacity;
+          uniform vec2 uSizePx;
+          uniform float uRadiusPx;
+          uniform float uShadowOnly;
+          uniform float uShadowBlur;
+          out vec4 fragColor;
+
+          float roundedBoxSDF(vec2 p, vec2 halfSize, float radius) {
+            vec2 q = abs(p) - halfSize + radius;
+            return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - radius;
+          }
+
+          void main() {
+            vec2 p = (vUv - 0.5) * uSizePx;
+            vec2 halfSize = uSizePx * 0.5;
+            float dist = roundedBoxSDF(p, halfSize, uRadiusPx);
+
+            if (uShadowOnly > 0.5) {
+              float soft = 1.0 - smoothstep(-uShadowBlur * 0.35, uShadowBlur, dist);
+              float alpha = soft * soft * uOpacity;
+              if (alpha < 0.002) discard;
+              fragColor = vec4(0.06, 0.11, 0.22, alpha);
+              return;
+            }
+
+            float mask = 1.0 - smoothstep(-1.0, 1.0, dist);
+            if (mask < 0.002) discard;
+
+            vec4 texCol = texture(uTex, vUv);
+            float alpha = texCol.a * mask * uOpacity;
+            if (alpha < 0.002) discard;
+
+            // Subtle crisp border highlight on rounded cards
+            float edge = smoothstep(-2.0, 0.0, dist) * (1.0 - smoothstep(0.0, 1.2, dist));
+            vec3 finalRgb = mix(texCol.rgb, vec3(0.82, 0.86, 0.91), edge * 0.22);
+            fragColor = vec4(finalRgb, alpha);
+          }`
+        );
+
+        // 3. Post-process DoF & Motion-Blur Accumulator Shader
+        const accumProgram = createProgram(
+          `#version 300 es
+          in vec2 aPos;
+          out vec2 vUv;
+          void main() {
+            vUv = aPos * 0.5 + 0.5;
+            gl_Position = vec4(aPos, 0.0, 1.0);
+          }`,
+          `#version 300 es
+          precision highp float;
+          in vec2 vUv;
+          uniform sampler2D uTex;
+          uniform float uWeight;
+          uniform float uDofAmount;
+          uniform float uFocusY;
+          out vec4 fragColor;
+
+          void main() {
+            vec2 texel = 1.0 / vec2(1440.0, 1152.0);
+            float band = abs(vUv.y - uFocusY);
+            float blur = smoothstep(0.18, 0.55, band) * uDofAmount;
+
+            vec4 sum = texture(uTex, vUv) * 0.34;
+            if (blur > 0.01) {
+              float r1 = blur * 2.2;
+              float r2 = blur * 4.4;
+              sum += texture(uTex, vUv + vec2( r1, 0.0) * texel) * 0.11;
+              sum += texture(uTex, vUv + vec2(-r1, 0.0) * texel) * 0.11;
+              sum += texture(uTex, vUv + vec2(0.0,  r1) * texel) * 0.11;
+              sum += texture(uTex, vUv + vec2(0.0, -r1) * texel) * 0.11;
+              sum += texture(uTex, vUv + vec2( r2,  r2) * texel) * 0.055;
+              sum += texture(uTex, vUv + vec2(-r2,  r2) * texel) * 0.055;
+              sum += texture(uTex, vUv + vec2( r2, -r2) * texel) * 0.055;
+              sum += texture(uTex, vUv + vec2(-r2, -r2) * texel) * 0.055;
+            } else {
+              sum = texture(uTex, vUv);
+            }
+            fragColor = vec4(sum.rgb * uWeight, uWeight);
+          }`
+        );
+
+        // -------------------------------------------------------------------
+        // Geometry buffers
+        // -------------------------------------------------------------------
+        const fsQuadVao = gl.createVertexArray();
+        gl.bindVertexArray(fsQuadVao);
+        const fsBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, fsBuf);
+        gl.bufferData(
+          gl.ARRAY_BUFFER,
+          new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
+          gl.STATIC_DRAW
+        );
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+
+        // Unit horizontal quad on XZ plane (x in [-0.5, 0.5], z in [-0.5, 0.5], y = 0)
+        const planeVao = gl.createVertexArray();
+        gl.bindVertexArray(planeVao);
+        const planeBuf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, planeBuf);
+        gl.bufferData(
+          gl.ARRAY_BUFFER,
+          new Float32Array([
+            -0.5, 0, -0.5, 0, 0,
+             0.5, 0, -0.5, 1, 0,
+            -0.5, 0,  0.5, 0, 1,
+             0.5, 0,  0.5, 1, 1,
+          ]),
+          gl.STATIC_DRAW
+        );
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
+        gl.enableVertexAttribArray(1);
+        gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
+
+        // Offscreen FBO for DoF + 16-subframe motion blur accumulation
+        const sceneTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, WIDTH, HEIGHT, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+        const sceneFbo = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTex, 0);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+        const anisoExt =
+          gl.getExtension("EXT_texture_filter_anisotropic") ||
+          gl.getExtension("WEBKIT_EXT_texture_filter_anisotropic");
+        const maxAniso = anisoExt
+          ? gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT)
+          : 1;
+
+        function createTextureFromSource(img) {
+          const tex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+          gl.generateMipmap(gl.TEXTURE_2D);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          if (anisoExt) {
+            gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, maxAniso));
+          }
+          return tex;
+        }
+
+        function loadImage(url) {
+          return new Promise((resolve, reject) => {
+            const img = new Image();
+            img.crossOrigin = "anonymous";
+            img.onload = () => resolve(img);
+            img.onerror = (e) => reject(new Error("Failed to load " + url));
+            img.src = url;
+          });
+        }
+
+        // Knock out white background from logo mark -> crisp transparent PNG canvas + tile canvas
+        function buildLogoCanvases(logoImg) {
+          const c = document.createElement("canvas");
+          c.width = logoImg.naturalWidth || 512;
+          c.height = logoImg.naturalHeight || 512;
+          const ctx = c.getContext("2d");
+          ctx.drawImage(logoImg, 0, 0, c.width, c.height);
+          const imgData = ctx.getImageData(0, 0, c.width, c.height);
+          const data = imgData.data;
+          for (let i = 0; i < data.length; i += 4) {
+            const r = data[i], g = data[i + 1], b = data[i + 2];
+            const minCh = Math.min(r, g, b);
+            if (minCh > 235) {
+              const t = (minCh - 235) / 20;
+              data[i + 3] = Math.round(data[i + 3] * (1 - clamp(t, 0, 1)));
+            }
+          }
+          ctx.putImageData(imgData, 0, 0);
+
+          // Frosted ceramic badge tile (512x512) with transparent knocked-out logo centered
+          const tile = document.createElement("canvas");
+          tile.width = 512;
+          tile.height = 512;
+          const tctx = tile.getContext("2d");
+          tctx.fillStyle = "rgba(255, 255, 255, 0.96)";
+          tctx.fillRect(0, 0, 512, 512);
+          // Soft subtle inner gradient
+          const grad = tctx.createLinearGradient(0, 0, 512, 512);
+          grad.addColorStop(0, "rgba(239, 246, 255, 0.65)");
+          grad.addColorStop(1, "rgba(255, 255, 255, 0.95)");
+          tctx.fillStyle = grad;
+          tctx.fillRect(0, 0, 512, 512);
+          const pad = 76;
+          tctx.drawImage(c, pad, pad, 512 - pad * 2, 512 - pad * 2);
+
+          return { transparentLogoDataUrl: c.toDataURL("image/png"), tileCanvas: tile };
+        }
+
+        // -------------------------------------------------------------------
+        // Scene State
+        // -------------------------------------------------------------------
+        let state = null;
+
+        function drawQuad(vp, model, tex, opacity, sizePx, radiusPx, shadowOnly, shadowBlur) {
+          gl.useProgram(quadProgram);
+          gl.bindVertexArray(planeVao);
+
+          const mvp = mat4Multiply(vp, model);
+          gl.uniformMatrix4fv(gl.getUniformLocation(quadProgram, "uMvp"), false, mvp);
+          gl.uniform1f(gl.getUniformLocation(quadProgram, "uOpacity"), opacity);
+          gl.uniform2f(gl.getUniformLocation(quadProgram, "uSizePx"), sizePx[0], sizePx[1]);
+          gl.uniform1f(gl.getUniformLocation(quadProgram, "uRadiusPx"), radiusPx);
+          gl.uniform1f(gl.getUniformLocation(quadProgram, "uShadowOnly"), shadowOnly ? 1.0 : 0.0);
+          gl.uniform1f(gl.getUniformLocation(quadProgram, "uShadowBlur"), shadowBlur);
+
+          gl.activeTexture(gl.TEXTURE0);
+          gl.bindTexture(gl.TEXTURE_2D, tex || state.pageTex);
+          gl.uniform1i(gl.getUniformLocation(quadProgram, "uTex"), 0);
+
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+        }
+
+        function computeCameraAndPhase(t) {
+          const pageW = state.pageWidthWorld;
+          const pageL = state.pageLengthWorld;
+          const heroL = state.heroLengthWorld;
+
+          // Phase 1: 0.00 - 8.20s smooth forward glide from Hero (top: -pageL/2) to bottom (+pageL/2)
+          // Camera looks toward -Z (eye.z > target.z) so +X is right and -Z is up (100% upright!)
+          const glideRaw = clamp(t / 8.2, 0, 1);
+          const glideT =
+            glideRaw < 0.1
+              ? (glideRaw / 0.1) * (glideRaw / 0.1) * 0.05
+              : glideRaw > 0.9
+                ? 1 - ((1 - glideRaw) / 0.1) * ((1 - glideRaw) / 0.1) * 0.05
+                : 0.05 + ((glideRaw - 0.1) / 0.8) * 0.9;
+
+          const startZ = -pageL * 0.5 + 0.42;
+          const endZ = pageL * 0.5 - 0.34;
+          const glideTargetZ = lerp(startZ, endZ, glideT);
+
+          // Low cinematic angle (~30 deg pitch), gliding smoothly down the page
+          let eye = [0, 0.58, glideTargetZ + 0.96];
+          let target = [0, 0.02, glideTargetZ - 0.12];
+          let up = [0, 1, 0];
+          let fov = (38 * Math.PI) / 180;
+          let dofAmount = 0.55;
+          let focusY = 0.48;
+
+          // Phase 2: 7.75 - 9.25s Overhead Lift showing entire page as a single upright strip
+          const liftT = smootherstep(7.75, 9.25, t);
+          if (liftT > 0) {
+            const overheadHeight = Math.max(pageL * 1.52, pageW * 1.72);
+            const overheadEye = [0, overheadHeight, 0.03];
+            const overheadTarget = [0, 0, 0.0];
+            eye = [
+              lerp(eye[0], overheadEye[0], liftT),
+              lerp(eye[1], overheadEye[1], liftT),
+              lerp(eye[2], overheadEye[2], liftT),
+            ];
+            target = [
+              lerp(target[0], overheadTarget[0], liftT),
+              lerp(target[1], overheadTarget[1], liftT),
+              lerp(target[2], overheadTarget[2], liftT),
+            ];
+            fov = lerp(fov, (42 * Math.PI) / 180, liftT);
+            dofAmount = lerp(dofAmount, 0.08, liftT);
+            focusY = 0.5;
+          }
+
+          // Phase 3: 9.25 - 9.47s Overhead Hold (at liftT = 1)
+
+          // Phase 4: 9.47 - 9.97s Swoop back into Hero + Hero becomes Floating Card
+          const swoopT = smootherstep(9.47, 9.97, t);
+          const heroCenterZ = -pageL * 0.5 + heroL * 0.5;
+
+          if (swoopT > 0) {
+            const titleDrift = clamp((t - 9.97) / 4.53, 0, 1);
+            const heroStageEye = [
+              0,
+              lerp(1.68, 1.74, titleDrift),
+              heroCenterZ + lerp(1.12, 1.18, titleDrift),
+            ];
+            const heroStageTarget = [
+              0,
+              0.08,
+              heroCenterZ + 0.14,
+            ];
+            eye = [
+              lerp(eye[0], heroStageEye[0], swoopT),
+              lerp(eye[1], heroStageEye[1], swoopT),
+              lerp(eye[2], heroStageEye[2], swoopT),
+            ];
+            target = [
+              lerp(target[0], heroStageTarget[0], swoopT),
+              lerp(target[1], heroStageTarget[1], swoopT),
+              lerp(target[2], heroStageTarget[2], swoopT),
+            ];
+            fov = lerp(fov, (35 * Math.PI) / 180, swoopT);
+            dofAmount = lerp(dofAmount, 0.12, swoopT);
+            focusY = 0.60;
+          }
+
+          return {
+            eye,
+            target,
+            up,
+            fov,
+            dofAmount,
+            focusY,
+            swoopT,
+            heroCenterZ,
+          };
+        }
+
+        function renderSubframe(t) {
+          const cam = computeCameraAndPhase(t);
+          const proj = mat4Perspective(cam.fov, WIDTH / HEIGHT, 0.05, 30.0);
+          const view = mat4LookAt(cam.eye, cam.target, cam.up);
+          const vp = mat4Multiply(proj, view);
+
+          gl.bindFramebuffer(gl.FRAMEBUFFER, sceneFbo);
+          gl.viewport(0, 0, WIDTH, HEIGHT);
+          gl.disable(gl.DEPTH_TEST);
+          gl.disable(gl.BLEND);
+
+          // 1. Studio Backdrop
+          gl.useProgram(bgProgram);
+          gl.bindVertexArray(fsQuadVao);
+          gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+
+          gl.enable(gl.BLEND);
+          gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+          const pageW = state.pageWidthWorld;
+          const pageL = state.pageLengthWorld;
+          const heroL = state.heroLengthWorld;
+
+          // Fade base full-page smoothly as Hero becomes floating card (9.47-9.97s)
+          const pageAlpha = 1.0 - smootherstep(9.55, 9.95, t);
+
+          if (pageAlpha > 0.005) {
+            // Base page drop shadow on studio floor
+            drawQuad(
+              vp,
+              mat4Model(0, -0.002, 0.018, 0, 0, 0, pageW * 1.045, 1, pageL * 1.025),
+              state.pageTex,
+              0.16 * pageAlpha,
+              [state.pageWidthPx * 1.045, state.pageHeightPx * 1.025],
+              36,
+              true,
+              46
+            );
+
+            // Base full-page card (24px rounded corners)
+            drawQuad(
+              vp,
+              mat4Model(0, 0, 0, 0, 0, 0, pageW, 1, pageL),
+              state.pageTex,
+              pageAlpha,
+              [state.pageWidthPx, state.pageHeightPx],
+              24,
+              false,
+              0
+            );
+
+            // Floating layers (20-40px elevation + subtle lift as camera passes)
+            for (const fl of state.floats) {
+              const distZ = Math.abs(fl.worldZ - cam.target[2]);
+              const proximityLift = Math.exp(-(distZ * distZ) / 0.22) * 0.014;
+              const yElev = fl.elevationWorld + proximityLift;
+
+              // Shadow under floating card
+              drawQuad(
+                vp,
+                mat4Model(
+                  fl.worldX + 0.006,
+                  0.001,
+                  fl.worldZ + 0.012,
+                  0,
+                  0,
+                  0,
+                  fl.worldW * 1.04,
+                  1,
+                  fl.worldH * 1.06
+                ),
+                fl.tex,
+                0.15 * pageAlpha,
+                [fl.width * 1.04, fl.height * 1.06],
+                24,
+                true,
+                28
+              );
+
+              // Floating card itself
+              drawQuad(
+                vp,
+                mat4Model(fl.worldX, yElev, fl.worldZ, 0, 0, 0, fl.worldW, 1, fl.worldH),
+                fl.tex,
+                pageAlpha,
+                [fl.width, fl.height],
+                18,
+                false,
+                0
+              );
+            }
+          }
+
+          // Phase 4 & 5: Hero Floating Card + 4 Corner Logo Tiles (9.47s -> 14.50s)
+          const heroCardAlpha = smootherstep(9.50, 9.85, t);
+          if (heroCardAlpha > 0.005) {
+            const titleDrift = clamp((t - 9.97) / 4.53, 0, 1);
+            const cardScale = lerp(0.84, 0.48, cam.swoopT) * lerp(1.0, 0.97, titleDrift);
+            const cardW = pageW * cardScale;
+            const cardL = heroL * cardScale;
+            const cardY = lerp(0.02, 0.20, cam.swoopT) + Math.sin(titleDrift * Math.PI) * 0.008;
+            const cardZ = cam.heroCenterZ - lerp(0.0, 0.06, cam.swoopT);
+            const cardTiltX = lerp(0.0, 0.24, cam.swoopT);
+
+            const tileAlpha = smootherstep(9.52, 9.92, t);
+            const tileSize = 0.13 * lerp(0.85, 1.0, cam.swoopT);
+            const offsetX = cardW * 0.63;
+            const offsetZ = cardL * 0.44;
+            const corners = [
+              [-offsetX, -offsetZ,  0.06, -0.04],
+              [ offsetX, -offsetZ, -0.06,  0.04],
+              [-offsetX,  offsetZ,  0.05,  0.05],
+              [ offsetX,  offsetZ, -0.05, -0.05],
+            ];
+
+            // 1) Draw all soft shadows first so they sit cleanly behind cards
+            drawQuad(
+              vp,
+              mat4Model(0, cardY - 0.045, cardZ + 0.03, cardTiltX, 0, 0, cardW * 1.06, 1, cardL * 1.08),
+              state.heroTex,
+              0.12 * heroCardAlpha,
+              [state.pageWidthPx, state.heroHeightPx],
+              36,
+              true,
+              64
+            );
+
+            for (let i = 0; i < corners.length; i++) {
+              const [cx, cz, ry, rz] = corners[i];
+              const bob = Math.sin(t * 1.4 + i * 1.6) * 0.008;
+              const ty = cardY + 0.045 + bob;
+              drawQuad(
+                vp,
+                mat4Model(cx, ty - 0.032, cardZ + cz + 0.018, cardTiltX * 0.8, ry, rz, tileSize * 1.14, 1, tileSize * 1.14),
+                state.logoTileTex,
+                0.09 * tileAlpha,
+                [512, 512],
+                120,
+                true,
+                72
+              );
+            }
+
+            // 2) Draw Hero Floating Card
+            drawQuad(
+              vp,
+              mat4Model(0, cardY, cardZ, cardTiltX, 0, 0, cardW, 1, cardL),
+              state.heroTex,
+              heroCardAlpha,
+              [state.pageWidthPx, state.heroHeightPx],
+              24,
+              false,
+              0
+            );
+
+            // 3) Draw 4 Corner Floating Logo Tiles
+            for (let i = 0; i < corners.length; i++) {
+              const [cx, cz, ry, rz] = corners[i];
+              const bob = Math.sin(t * 1.4 + i * 1.6) * 0.008;
+              const ty = cardY + 0.045 + bob;
+              drawQuad(
+                vp,
+                mat4Model(cx, ty, cardZ + cz, cardTiltX * 0.8, ry, rz, tileSize, 1, tileSize),
+                state.logoTileTex,
+                tileAlpha,
+                [512, 512],
+                104,
+                false,
+                0
+              );
+            }
+          }
+
+          return cam;
+        }
+
+        function renderFrame(seconds, options) {
+          if (!state) return;
+          const t = clamp(Number(seconds) || 0, 0, DURATION);
+          const samples = Math.max(1, Math.min(16, (options && options.motionBlurSamples) || 1));
+          const shutter = 1 / 120; // 180-degree shutter at 60fps
+
+          // Clear screen accumulation buffer
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.viewport(0, 0, WIDTH, HEIGHT);
+          gl.disable(gl.BLEND);
+          gl.clearColor(0, 0, 0, 1);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+
+          for (let s = 0; s < samples; s++) {
+            const offset = samples === 1 ? 0 : ((s + 0.5) / samples - 0.5) * shutter;
+            const st = clamp(t + offset, 0, DURATION);
+            const cam = renderSubframe(st);
+
+            gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+            gl.viewport(0, 0, WIDTH, HEIGHT);
+            if (s === 0) {
+              gl.disable(gl.BLEND);
+            } else {
+              gl.enable(gl.BLEND);
+              gl.blendFunc(gl.ONE, gl.ONE);
+            }
+
+            gl.useProgram(accumProgram);
+            gl.bindVertexArray(fsQuadVao);
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, sceneTex);
+            gl.uniform1i(gl.getUniformLocation(accumProgram, "uTex"), 0);
+            gl.uniform1f(gl.getUniformLocation(accumProgram, "uWeight"), 1.0 / samples);
+            gl.uniform1f(gl.getUniformLocation(accumProgram, "uDofAmount"), cam.dofAmount);
+            gl.uniform1f(gl.getUniformLocation(accumProgram, "uFocusY"), cam.focusY);
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+          }
+
+          // Final Title Card visibility (strictly >= 9.97s, zero text before!)
+          const titleReveal = smootherstep(9.97, 10.45, t);
+          titleCardEl.style.opacity = String(titleReveal);
+          titleCardEl.style.transform = `translateY(${((1 - titleReveal) * 18).toFixed(2)}px)`;
+        }
+
+        window.seekTo = function (seconds, motionBlurSamples) {
+          renderFrame(seconds, { motionBlurSamples: motionBlurSamples || 1 });
+        };
+
+        async function init() {
+          await document.fonts.ready;
+
+          const layoutRes = await fetch("/output/layout.json");
+          if (!layoutRes.ok) {
+            throw new Error("Could not load /output/layout.json");
+          }
+          const layout = await layoutRes.json();
+
+          const [pageImg, heroImg, logoImg, ...floatImgs] = await Promise.all([
+            loadImage("/output/" + layout.fullPageFile),
+            loadImage("/output/" + layout.heroCardFile),
+            loadImage(layout.logoFile),
+            ...layout.floats.map((fl) => loadImage("/output/" + fl.file)),
+          ]);
+
+          const { transparentLogoDataUrl, tileCanvas } = buildLogoCanvases(logoImg);
+          titleLogoEl.src = transparentLogoDataUrl;
+
+          const scale = 1 / 1000; // 1440px -> 1.44 world units
+          const pageWidthWorld = layout.pageWidth * scale;
+          const pageLengthWorld = layout.pageHeight * scale;
+          const heroLengthWorld = layout.heroHeight * scale;
+
+          const floats = layout.floats.map((fl, i) => ({
+            ...fl,
+            tex: createTextureFromSource(floatImgs[i]),
+            worldW: fl.width * scale,
+            worldH: fl.height * scale,
+            worldX: (fl.x + fl.width * 0.5 - layout.pageWidth * 0.5) * scale,
+            worldZ: (fl.y + fl.height * 0.5 - layout.pageHeight * 0.5) * scale,
+            elevationWorld: fl.elevation * scale,
+          }));
+
+          state = {
+            pageWidthPx: layout.pageWidth,
+            pageHeightPx: layout.pageHeight,
+            heroHeightPx: layout.heroHeight,
+            pageWidthWorld,
+            pageLengthWorld,
+            heroLengthWorld,
+            pageTex: createTextureFromSource(pageImg),
+            heroTex: createTextureFromSource(heroImg),
+            logoTileTex: createTextureFromSource(tileCanvas),
+            floats,
+          };
+
+          renderFrame(0, { motionBlurSamples: 1 });
+          window.__FLYTHROUGH_READY__ = true;
+        }
+
+        init().catch((err) => {
+          console.error("[scene.html] Init error:", err);
+          window.__FLYTHROUGH_ERROR__ = err.message;
+        });
+      })();
+    </script>
+  </body>
+</html>

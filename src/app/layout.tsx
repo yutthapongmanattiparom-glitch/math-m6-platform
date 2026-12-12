@@ -1,7 +1,14 @@
 import type { Metadata } from "next";
-import { IBM_Plex_Sans_Thai, Noto_Sans_Thai } from "next/font/google";
+import { Geist, IBM_Plex_Sans_Thai, Noto_Sans_Thai } from "next/font/google";
 import "katex/dist/katex.min.css";
 import "./globals.css";
+
+const geist = Geist({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-geist",
+  display: "swap",
+});
 
 const ibmPlexSansThai = IBM_Plex_Sans_Thai({
   subsets: ["thai", "latin"],
@@ -31,9 +38,9 @@ export default function RootLayout({
   return (
     <html
       lang="th"
-      className={`${ibmPlexSansThai.variable} ${notoSansThai.variable}`}
+      className={`${geist.variable} ${ibmPlexSansThai.variable} ${notoSansThai.variable}`}
     >
-      <body className="min-h-screen bg-background font-sans text-foreground antialiased">
+      <body className="min-h-screen editorial-canvas font-sans text-foreground antialiased">
         {children}
       </body>
     </html>

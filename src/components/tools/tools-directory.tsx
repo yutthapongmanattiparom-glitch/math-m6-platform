@@ -66,7 +66,7 @@ export function ToolsDirectory({ tools, isAdmin }: ToolsDirectoryProps) {
   return (
     <div className="min-w-0 space-y-6">
       {/* Filters & Search Bar */}
-      <div className="space-y-3 rounded-2xl border border-border bg-card p-4 shadow-2xs">
+      <div className="diagram-box space-y-3 p-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* Status Pills */}
           <div className="flex flex-wrap items-center gap-2">
@@ -86,10 +86,10 @@ export function ToolsDirectory({ tools, isAdmin }: ToolsDirectoryProps) {
                 type="button"
                 onClick={() => setStatusFilter(st.id)}
                 className={cn(
-                  "min-h-[40px] cursor-pointer rounded-xl px-3.5 py-1.5 text-sm font-semibold transition-colors",
+                  "min-h-[40px] cursor-pointer rounded-[3px] border-[1.5px] px-3.5 py-1.5 text-sm font-bold transition-colors",
                   statusFilter === st.id
-                    ? "bg-[#1E40AF] text-white"
-                    : "bg-secondary text-foreground hover:bg-secondary/80"
+                    ? "border-[#2B2D2F] bg-[#2B2D2F] text-white"
+                    : "border-[#CBD5E1] bg-white text-[#1E293B] hover:border-[#2B2D2F]"
                 )}
               >
                 {st.label}
@@ -105,13 +105,13 @@ export function ToolsDirectory({ tools, isAdmin }: ToolsDirectoryProps) {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="ค้นหาชื่อเครื่องมือหรือคุณสมบัติ..."
-              className="min-h-[42px] w-full rounded-xl border border-border bg-background py-2 pr-3.5 pl-10 text-sm text-foreground focus:border-[#1E40AF] focus:outline-none"
+              className="min-h-[42px] w-full rounded-[3px] border-[1.5px] border-[#2B2D2F] bg-white py-2 pr-3.5 pl-10 text-sm text-foreground focus:border-[#1E40AF] focus:outline-none"
             />
           </div>
         </div>
 
         {/* Category Pills */}
-        <div className="flex flex-wrap items-center gap-1.5 border-t border-border/70 pt-3">
+        <div className="flex flex-wrap items-center gap-1.5 border-t-[1.5px] border-[#CBD5E1] pt-3">
           {(
             [
               { id: "all", label: "ทุกหมวดหมู่" },
@@ -127,10 +127,10 @@ export function ToolsDirectory({ tools, isAdmin }: ToolsDirectoryProps) {
               type="button"
               onClick={() => setCategoryFilter(cat.id)}
               className={cn(
-                "min-h-[38px] cursor-pointer rounded-lg border px-3 py-1 text-[13px] font-semibold transition-colors",
+                "min-h-[38px] cursor-pointer rounded-[3px] border-[1.5px] px-3 py-1 text-[13px] font-bold transition-colors",
                 categoryFilter === cat.id
-                  ? "border-[#1E40AF] bg-[#EFF6FF] text-[#1E40AF]"
-                  : "border-border bg-background text-muted-foreground hover:text-foreground"
+                  ? "border-[#1E40AF] bg-[#1E40AF] text-white"
+                  : "border-[#CBD5E1] bg-white text-muted-foreground hover:border-[#2B2D2F] hover:text-foreground"
               )}
             >
               {cat.label}
@@ -165,19 +165,19 @@ export function ToolsDirectory({ tools, isAdmin }: ToolsDirectoryProps) {
             return (
               <article
                 key={tool.id}
-                className="flex min-w-0 flex-col justify-between rounded-2xl border border-border bg-card p-6 shadow-2xs transition-shadow hover:shadow-md"
+                className="diagram-box flex min-w-0 flex-col justify-between p-6 transition-all duration-150 hover:-translate-x-0.5 hover:-translate-y-0.5 hover:shadow-[4px_4px_0_#1E293B]"
               >
                 <div className="min-w-0 space-y-4">
                   {/* Top Icon + Status & Category */}
                   <div className="flex items-start justify-between gap-3">
-                    <div className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-[#1E40AF]/20 bg-[#EFF6FF] text-[#1E40AF]">
-                      <ToolIcon name={tool.icon_name} className="h-6 w-6" />
+                    <div className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#2B2D2F] bg-white text-[#1E40AF]">
+                      <ToolIcon name={tool.icon_name} className="h-5 w-5" />
                     </div>
 
                     <div className="flex flex-wrap justify-end gap-1.5">
                       <span
                         className={cn(
-                          "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[13px] font-semibold",
+                          "inline-flex items-center gap-1.5 rounded-[3px] border-[1.5px] px-2.5 py-0.5 text-[12px] font-bold",
                           statusMeta.badgeClass
                         )}
                       >
@@ -189,12 +189,7 @@ export function ToolsDirectory({ tools, isAdmin }: ToolsDirectoryProps) {
                         />
                         {statusMeta.label}
                       </span>
-                      <span
-                        className={cn(
-                          "rounded-full border px-2.5 py-0.5 text-[13px] font-semibold",
-                          catMeta.badgeClass
-                        )}
-                      >
+                      <span className="decision-block px-2.5 py-0.5 text-[12px]">
                         {catMeta.label}
                       </span>
                     </div>

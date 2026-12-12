@@ -219,14 +219,36 @@ export const CALENDAR_CATEGORY_META: Record<
   },
 };
 
-export const DEFAULT_TERM_OPTIONS = [
-  "1/2569",
-  "2/2569",
-  "1/2568",
-  "2/2568",
-  "1/2570",
-  "2/2570",
-];
+const FIRST_ACADEMIC_THAI_YEAR = 2567;
+const FUTURE_ACADEMIC_YEARS = 5;
+
+export function generateAcademicTermOptions(
+  startThaiYear: number = FIRST_ACADEMIC_THAI_YEAR,
+  futureYearsOffset: number = FUTURE_ACADEMIC_YEARS
+): string[] {
+  const currentThaiYear = new Date().getFullYear() + 543;
+  const endThaiYear = Math.max(startThaiYear, currentThaiYear + futureYearsOffset);
+  const terms: string[] = [];
+  for (let year = startThaiYear; year <= endThaiYear; year += 1) {
+    terms.push(`1/${year}`, `2/${year}`);
+  }
+  return terms;
+}
+
+export function compareAcademicTerms(a: string, b: string): number {
+  const parse = (term: string) => {
+    const match = /^(\d+)\/(\d{4})$/.exec(term.trim());
+    if (!match) return { sem: 0, year: 0 };
+    return { sem: Number(match[1]), year: Number(match[2]) };
+  };
+  const pa = parse(a);
+  const pb = parse(b);
+  if (pa.year !== pb.year) return pa.year - pb.year;
+  if (pa.sem !== pb.sem) return pa.sem - pb.sem;
+  return a.localeCompare(b);
+}
+
+export const DEFAULT_TERM_OPTIONS: string[] = generateAcademicTermOptions();
 
 export function getDefaultAcademicTerm(): string {
   const now = new Date();

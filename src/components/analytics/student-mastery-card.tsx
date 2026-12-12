@@ -33,18 +33,18 @@ interface StudentMasteryCardProps {
 function getTone(pct: number) {
   if (pct < 60) {
     return {
-      fill: "#E11D48",
+      barClass: "bg-rose-500 border border-rose-600/30",
       badge: "border-rose-200 bg-rose-50 text-rose-800",
     };
   }
   if (pct < 80) {
     return {
-      fill: "#D97706",
+      barClass: "bg-amber-400 border border-amber-500/40",
       badge: "border-amber-200 bg-amber-50 text-amber-800",
     };
   }
   return {
-    fill: "#059669",
+    barClass: "bg-emerald-500 border border-emerald-600/30",
     badge: "border-emerald-200 bg-emerald-50 text-emerald-800",
   };
 }
@@ -155,22 +155,24 @@ export function StudentMasteryCard({ items }: StudentMasteryCardProps) {
                       </div>
                     </div>
 
-                    <svg
-                      viewBox="0 0 100 3"
-                      preserveAspectRatio="none"
-                      className="h-2.5 w-full overflow-hidden rounded-full bg-secondary"
-                      role="img"
+                    <div
+                      className="h-4 w-full overflow-hidden rounded-full bg-slate-200/80"
+                      role="progressbar"
+                      aria-valuenow={item.masteryPct}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
                       aria-label={`${item.topicTitle} ความแม่นยำ ${item.masteryPct} เปอร์เซ็นต์`}
                     >
-                      <rect
-                        x={0}
-                        y={0}
-                        width={Math.max(1, item.masteryPct)}
-                        height={3}
-                        rx={1.5}
-                        fill={tone.fill}
+                      <div
+                        className={cn(
+                          "h-full rounded-full transition-all duration-500",
+                          tone.barClass
+                        )}
+                        style={{
+                          width: `${Math.min(100, Math.max(item.masteryPct > 0 ? 3 : 0, item.masteryPct))}%`,
+                        }}
                       />
-                    </svg>
+                    </div>
                   </div>
                 );
               })}

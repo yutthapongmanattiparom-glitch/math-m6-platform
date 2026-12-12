@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Settings, Wrench } from "lucide-react";
+import { AppShell } from "@/components/layout/app-shell";
 import { DashboardHeader } from "@/components/layout/dashboard-header";
+import { DiagramBlockReveal } from "@/components/motion/slide-stage";
 import { ToolsDirectory } from "@/components/tools/tools-directory";
 import { Button } from "@/components/ui/button";
-import { SchoolLogo } from "@/components/ui/school-logo";
 import { createClient } from "@/lib/supabase/server";
 import { getPublicTools } from "@/lib/tools/tools-loader";
 import type { UserRole } from "@/types/database";
@@ -61,30 +62,31 @@ export default async function ToolsPage() {
   const content = (
     <div className="min-w-0 space-y-6 pb-12">
       {/* Header Card */}
-      <section className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-6 shadow-2xs">
-        <div className="min-w-0">
-          <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#1E40AF]">
-            <Wrench className="h-4 w-4" />
-            ศูนย์รวมเครื่องมือเสริมคณิตศาสตร์ ม.6 • โรงเรียนสวนกุหลาบวิทยาลัย ธนบุรี
+      <DiagramBlockReveal delayMs={0} direction="up">
+        <section className="diagram-box-royal flex flex-wrap items-center justify-between gap-4 p-6">
+          <div className="min-w-0">
+            <div className="decision-block inline-flex items-center gap-2 px-2.5 py-0.5 font-geist text-xs uppercase tracking-wider">
+              <Wrench className="h-3.5 w-3.5 text-[#E8C684]" />
+              SKT MATH TOOLS DIRECTORY
+            </div>
+            <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#1E293B] sm:text-3xl">
+              เครื่องมืออื่นๆ
+            </h1>
+            <p className="mt-1 max-w-3xl text-[15px] leading-relaxed text-muted-foreground">
+              ศูนย์รวมเครื่องมือเสริมคณิตศาสตร์ ม.6 และโปรเจกต์ที่กำลังพัฒนา โรงเรียนสวนกุหลาบวิทยาลัย ธนบุรี
+            </p>
           </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
-            เครื่องมืออื่นๆ
-          </h1>
-          <p className="mt-1.5 max-w-3xl text-base leading-relaxed text-muted-foreground">
-            รวบรวมเครื่องมือช่วยเรียนรู้ เครื่องมือช่วยสอน และโปรเจกต์คณิตศาสตร์เสริมที่กำลังพัฒนา
-            พร้อมรายละเอียดคุณสมบัติและสถานะความพร้อมใช้งาน
-          </p>
-        </div>
 
-        {isAdmin ? (
-          <Link href="/admin/tools">
-            <Button className="min-h-[44px] gap-2 text-sm">
-              <Settings className="h-4 w-4" />
-              จัดการรายการเครื่องมือ
-            </Button>
-          </Link>
-        ) : null}
-      </section>
+          {isAdmin ? (
+            <Link href="/admin/tools">
+              <Button className="min-h-[44px] gap-2 text-sm">
+                <Settings className="h-4 w-4" />
+                จัดการรายการเครื่องมือ
+              </Button>
+            </Link>
+          ) : null}
+        </section>
+      </DiagramBlockReveal>
 
       <ToolsDirectory tools={tools} isAdmin={isAdmin} />
     </div>
@@ -104,56 +106,8 @@ export default async function ToolsPage() {
   }
 
   return (
-    <main className="min-h-screen bg-background text-foreground">
-      <div className="border-b border-border bg-card">
-        <header className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4 sm:px-6 lg:px-8">
-          <Link
-            href="/"
-            className="flex min-w-0 items-center gap-3.5 transition-opacity hover:opacity-90"
-          >
-            <SchoolLogo size="md" />
-            <div className="min-w-0">
-              <p className="text-lg font-bold tracking-tight text-foreground">
-                คณิตศาสตร์ ม.6
-              </p>
-              <p className="text-sm text-muted-foreground">
-                โรงเรียนสวนกุหลาบวิทยาลัย ธนบุรี
-              </p>
-            </div>
-          </Link>
-
-          <nav className="flex flex-wrap items-center gap-2.5">
-            <Link
-              href="/"
-              className="rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
-            >
-              หน้าแรก
-            </Link>
-            <Link
-              href="/about"
-              className="rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground hover:bg-secondary hover:text-foreground"
-            >
-              เกี่ยวกับเรา
-            </Link>
-            <Link
-              href="/tools"
-              aria-current="page"
-              className="rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-accent-foreground"
-            >
-              เครื่องมืออื่นๆ
-            </Link>
-            <Link href="/login">
-              <Button variant="outline" size="sm" className="text-sm">
-                เข้าสู่ระบบ
-              </Button>
-            </Link>
-          </nav>
-        </header>
-      </div>
-
-      <div className="mx-auto min-w-0 max-w-6xl px-4 pt-8 sm:px-6 lg:px-8">
-        {content}
-      </div>
-    </main>
+    <AppShell>
+      <div className="mx-auto min-w-0 max-w-6xl">{content}</div>
+    </AppShell>
   );
 }

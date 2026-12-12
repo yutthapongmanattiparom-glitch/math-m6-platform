@@ -33,36 +33,33 @@ const FALLBACK_ANNOUNCEMENTS: AnnouncementItem[] = [
   {
     id: "classroom-open",
     category: "ห้องเรียน",
-    categoryClassName:
-      "border-[#1E40AF]/20 bg-[#EFF6FF] text-[#1E40AF]",
-    dateLabel: "ภาคเรียนที่ 2 / 2568",
+    categoryClassName: "border-[#1E40AF] bg-[#EFF6FF] text-[#1E40AF]",
+    dateLabel: "ภาคเรียนที่ 2 / 2569",
     title: "เปิดใช้งานระบบห้องเรียนคณิตศาสตร์ ม.6 และสมุดคะแนนออนไลน์",
     summary:
-      "นักเรียนสามารถเข้าห้องเรียนด้วยรหัสห้อง ตรวจสอบการเช็คชื่อ ส่งงาน และติดตามคะแนนเก็บสัดส่วน $30:20:20:30$ ได้ตลอดภาคเรียน",
+      "เข้าห้องเรียนด้วยรหัสห้อง ตรวจสอบเวลาเรียน ส่งงาน และติดตามคะแนนเก็บสัดส่วน $30:20:20:30$ ได้ตลอดภาคเรียน",
     href: "/student/dashboard",
     linkLabel: "ไปยังห้องเรียน",
   },
   {
     id: "lesson-materials",
     category: "บทเรียน",
-    categoryClassName:
-      "border-[#0284C7]/25 bg-[#F0F9FF] text-[#0369A1]",
+    categoryClassName: "border-[#2B2D2F] bg-[#ECEEEB] text-[#1E293B]",
     dateLabel: "อัปเดตเอกสารใหม่",
     title: "เอกสารประกอบการสอนแคลคูลัสและสถิติ ม.6 พร้อมให้ดาวน์โหลด",
     summary:
-      "ทบทวนบทเรียนผ่านไฟล์ PDF และสไลด์ประกอบการสอน ครอบคลุมเรื่องลิมิต $\\lim_{x \\to a} f(x)$ อนุพันธ์ และตัวแปรสุ่มปกติ",
+      "ทบทวนบทเรียนผ่านไฟล์ PDF และสไลด์ประกอบการสอน ครอบคลุมลิมิต $\\lim_{x \\to a} f(x)$ อนุพันธ์ และตัวแปรสุ่มปกติ",
     href: "/student/lessons",
     linkLabel: "เปิดดูบทเรียน",
   },
   {
     id: "assessment-guide",
     category: "แบบทดสอบ",
-    categoryClassName:
-      "border-amber-500/25 bg-amber-50 text-amber-800",
+    categoryClassName: "border-[#2B2D2F] bg-[#E8C684] text-[#1E293B]",
     dateLabel: "เตรียมความพร้อมสอบ",
     title: "แนวทางการทำแบบทดสอบออนไลน์และซ้อมสอบ A-Level",
     summary:
-      "รองรับทั้งข้อสอบปรนัยและอัตนัยพร้อมแนบภาพวิธีทำ และฝึกโจทย์คณิตศาสตร์ประยุกต์เพิ่มเติมเพื่อเตรียมสอบเข้ามหาวิทยาลัย",
+      "รองรับข้อสอบปรนัยและอัตนัยพร้อมแนบภาพวิธีทำ และฝึกโจทย์คณิตศาสตร์ประยุกต์เพิ่มเติมในโหมดซ้อมสอบ",
     href: "/student/assessments",
     linkLabel: "ไปที่แบบทดสอบ",
   },
@@ -87,7 +84,9 @@ function mapEventToAnnouncement(ev: TeachingCalendarEventRow): AnnouncementItem 
     categoryClassName: meta.badgeClass,
     dateLabel,
     title: ev.title,
-    summary: ev.description?.trim() || "รายละเอียดเพิ่มเติมในระบบห้องเรียนคณิตศาสตร์ ม.6",
+    summary:
+      ev.description?.trim() ||
+      "รายละเอียดเพิ่มเติมในระบบห้องเรียนคณิตศาสตร์ ม.6",
     href,
     linkLabel: isExternal
       ? "เปิดลิงก์ที่เกี่ยวข้อง"
@@ -113,15 +112,17 @@ export function HomeAnnouncements({
   return (
     <section
       id="home-announcements"
+      data-flythrough-float="true"
+      data-float-elevation="30"
       aria-label="ประกาศกลุ่มสาระการเรียนรู้คณิตศาสตร์"
-      className="min-w-0 overflow-hidden rounded-xl border border-border bg-card shadow-[0_4px_20px_-6px_rgba(22,30,46,0.08)]"
+      className="diagram-box min-w-0 overflow-hidden"
     >
-      {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-secondary/70 px-5 py-4">
+      {/* Editorial Header */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b-[1.5px] border-[#2B2D2F] bg-[#ECEEEB]/75 px-5 py-4">
         <div className="flex min-w-0 items-center gap-3">
           <SchoolLogo size="sm" />
           <div className="min-w-0">
-            <h2 className="truncate text-base font-bold tracking-tight text-foreground">
+            <h2 className="truncate text-base font-bold tracking-tight text-[#1E293B]">
               ประกาศกลุ่มสาระการเรียนรู้คณิตศาสตร์
             </h2>
             <p className="truncate text-[13px] font-medium text-muted-foreground">
@@ -130,49 +131,51 @@ export function HomeAnnouncements({
           </div>
         </div>
 
-        <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#1E40AF]/20 bg-[#EFF6FF] px-3 py-1 text-[13px] font-semibold text-[#1E40AF]">
+        <span className="decision-block-royal inline-flex shrink-0 items-center gap-1.5 px-3 py-1 text-[13px]">
           <Megaphone className="h-3.5 w-3.5" />
-          ข่าวประกาศ
+          ข่าวประกาศล่าสุด
         </span>
       </div>
 
       {/* Announcements List */}
-      <div className="divide-y divide-border/80">
+      <div className="divide-y-[1.5px] divide-[#CBD5E1] md:grid md:grid-cols-3 md:divide-x-[1.5px] md:divide-y-0">
         {items.map((item) => (
           <article
             key={item.id}
-            className="min-w-0 px-5 py-4 transition-colors hover:bg-background/70"
+            className="flex min-w-0 flex-col justify-between p-5 transition-colors hover:bg-[#ECEEEB]/35"
           >
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <span
-                className={cn(
-                  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-[13px] font-semibold",
-                  item.categoryClassName
-                )}
-              >
-                {item.category}
-              </span>
-              <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-muted-foreground">
-                <CalendarDays className="h-3.5 w-3.5 shrink-0" />
-                {item.dateLabel}
-              </span>
+            <div className="min-w-0">
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <span
+                  className={cn(
+                    "inline-flex items-center rounded-[3px] border px-2.5 py-0.5 text-[12px] font-bold",
+                    item.categoryClassName
+                  )}
+                >
+                  {item.category}
+                </span>
+                <span className="decision-block inline-flex items-center gap-1.5 px-2.5 py-0.5 font-geist text-[12px]">
+                  <CalendarDays className="h-3.5 w-3.5 shrink-0 text-[#E8C684]" />
+                  {item.dateLabel}
+                </span>
+              </div>
+
+              <h3 className="text-[15px] font-bold leading-snug text-[#1E293B]">
+                {item.title}
+              </h3>
+
+              <div className="mt-2 min-w-0 text-sm leading-relaxed text-muted-foreground">
+                <MathContent content={item.summary} />
+              </div>
             </div>
 
-            <h3 className="text-[15px] font-semibold leading-snug text-foreground">
-              {item.title}
-            </h3>
-
-            <div className="mt-1.5 min-w-0 text-sm leading-relaxed text-muted-foreground">
-              <MathContent content={item.summary} />
-            </div>
-
-            <div className="mt-2.5">
+            <div className="mt-4 pt-2">
               {item.isExternal ? (
                 <a
                   href={item.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1E40AF] transition-colors hover:text-[#1D4ED8] hover:underline"
+                  className="inline-flex items-center gap-1.5 text-sm font-bold text-[#1E40AF] hover:underline"
                 >
                   <span>{item.linkLabel}</span>
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -180,7 +183,7 @@ export function HomeAnnouncements({
               ) : (
                 <Link
                   href={item.href}
-                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#1E40AF] transition-colors hover:text-[#1D4ED8] hover:underline"
+                  className="inline-flex items-center gap-1.5 text-sm font-bold text-[#1E40AF] hover:underline"
                 >
                   <span>{item.linkLabel}</span>
                   <ArrowRight className="h-3.5 w-3.5" />
@@ -192,28 +195,28 @@ export function HomeAnnouncements({
       </div>
 
       {/* Quick Navigation Footer */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5 border-t border-border bg-background/80 px-5 py-3.5">
-        <span className="text-[13px] font-medium text-muted-foreground">
-          ทางลัดเมนูหลัก
+      <div className="flex flex-wrap items-center justify-between gap-2.5 border-t-[1.5px] border-[#2B2D2F] bg-[#ECEEEB]/60 px-5 py-3">
+        <span className="font-geist text-xs font-bold uppercase tracking-wider text-muted-foreground">
+          Quick Access
         </span>
-        <div className="flex flex-wrap items-center gap-3 text-[13px] font-semibold">
+        <div className="flex flex-wrap items-center gap-4 text-[13px] font-bold">
           <Link
             href="/student/dashboard"
-            className="inline-flex items-center gap-1.5 text-[#1E40AF] transition-colors hover:underline"
+            className="inline-flex items-center gap-1.5 text-[#1E40AF] hover:underline"
           >
             <Users className="h-3.5 w-3.5" />
             ห้องเรียน
           </Link>
           <Link
             href="/student/lessons"
-            className="inline-flex items-center gap-1.5 text-[#1E40AF] transition-colors hover:underline"
+            className="inline-flex items-center gap-1.5 text-[#1E40AF] hover:underline"
           >
             <BookOpen className="h-3.5 w-3.5" />
             บทเรียน
           </Link>
           <Link
             href="/student/assessments"
-            className="inline-flex items-center gap-1.5 text-[#1E40AF] transition-colors hover:underline"
+            className="inline-flex items-center gap-1.5 text-[#1E40AF] hover:underline"
           >
             <ClipboardCheck className="h-3.5 w-3.5" />
             แบบทดสอบ

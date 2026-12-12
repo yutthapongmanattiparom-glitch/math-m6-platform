@@ -1797,6 +1797,54 @@ export type Database = {
         };
         Relationships: [];
       };
+      team_page_content: {
+        Row: {
+          key: string;
+          hero_badge: string;
+          hero_title: string;
+          hero_subtitle: string;
+          video_url: string;
+          video_poster_url: string | null;
+          message_title: string;
+          message_body: string;
+          message_signature: string;
+          concepts_json: unknown;
+          members_json: unknown;
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          key?: string;
+          hero_badge?: string;
+          hero_title?: string;
+          hero_subtitle?: string;
+          video_url?: string;
+          video_poster_url?: string | null;
+          message_title?: string;
+          message_body?: string;
+          message_signature?: string;
+          concepts_json?: unknown;
+          members_json?: unknown;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          key?: string;
+          hero_badge?: string;
+          hero_title?: string;
+          hero_subtitle?: string;
+          video_url?: string;
+          video_poster_url?: string | null;
+          message_title?: string;
+          message_body?: string;
+          message_signature?: string;
+          concepts_json?: unknown;
+          members_json?: unknown;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<string, never>;
     Functions: {

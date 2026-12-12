@@ -124,13 +124,13 @@ export function TeachingHubShell({
   return (
     <div className="min-w-0 space-y-6 pb-12">
       {/* Page Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-6 shadow-2xs">
+      <div className="diagram-box-royal flex flex-wrap items-center justify-between gap-4 p-6">
         <div className="min-w-0">
-          <div className="inline-flex items-center gap-2 text-sm font-semibold text-[#1E40AF]">
-            <CalendarRange className="h-4 w-4" />
-            กลุ่มสาระการเรียนรู้คณิตศาสตร์ • โรงเรียนสวนกุหลาบวิทยาลัย ธนบุรี
+          <div className="decision-block inline-flex items-center gap-2 px-2.5 py-0.5 font-geist text-xs uppercase tracking-wider">
+            <CalendarRange className="h-3.5 w-3.5 text-[#E8C684]" />
+            TEACHER OPERATIONS HUB • โรงเรียนสวนกุหลาบวิทยาลัย ธนบุรี
           </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-foreground">
+          <h1 className="mt-2 text-2xl font-bold tracking-tight text-[#1E293B]">
             บริหารจัดการงานสอน
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -140,12 +140,12 @@ export function TeachingHubShell({
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">
-          <label className="flex items-center gap-2 text-sm font-semibold text-foreground">
+          <label className="flex items-center gap-2 text-sm font-bold text-[#1E293B]">
             <span>ภาคเรียน:</span>
             <select
               value={selectedTerm}
               onChange={(e) => navigateHub(activeTab, e.target.value)}
-              className="min-h-[44px] rounded-xl border border-border bg-background px-3.5 py-2 text-sm font-semibold text-foreground focus:border-[#1E40AF] focus:outline-none"
+              className="min-h-[44px] rounded-[3px] border-[1.5px] border-[#2B2D2F] bg-white px-3.5 py-2 font-geist text-sm font-bold text-[#1E293B] focus:border-[#1E40AF] focus:outline-none"
             >
               {availableTerms.map((term) => (
                 <option key={term} value={term}>
@@ -178,7 +178,7 @@ export function TeachingHubShell({
 
       {/* 4-Tab Navigation Bar */}
       <div className="overflow-x-auto">
-        <div className="inline-flex min-w-full gap-1.5 rounded-2xl border border-border bg-card p-1.5 sm:min-w-0">
+        <div className="diagram-box inline-flex min-w-full gap-1.5 p-1.5 sm:min-w-0">
           {hubTabs.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.key;
@@ -188,21 +188,26 @@ export function TeachingHubShell({
                 type="button"
                 onClick={() => navigateHub(tab.key)}
                 className={cn(
-                  "inline-flex min-h-[44px] cursor-pointer items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-sm font-semibold transition-colors",
+                  "inline-flex min-h-[44px] cursor-pointer items-center gap-2 whitespace-nowrap rounded-[3px] border-[1.5px] px-4 py-2 text-sm font-bold transition-colors",
                   isActive
-                    ? "bg-[#1E40AF] text-white shadow-xs"
-                    : "text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    ? "border-[#2B2D2F] bg-[#2B2D2F] text-white"
+                    : "border-transparent text-muted-foreground hover:border-[#CBD5E1] hover:bg-[#ECEEEB]/70 hover:text-foreground"
                 )}
               >
-                <Icon className="h-4 w-4 shrink-0" />
+                <Icon
+                  className={cn(
+                    "h-4 w-4 shrink-0",
+                    isActive ? "text-[#E8C684]" : "text-[#1E40AF]"
+                  )}
+                />
                 <span>{tab.label}</span>
                 {tab.badgeCount && tab.badgeCount > 0 ? (
                   <span
                     className={cn(
-                      "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1.5 text-[12px] font-bold tabular-nums",
+                      "inline-flex h-5 min-w-5 items-center justify-center rounded-[3px] px-1.5 font-geist text-[12px] font-bold tabular-nums",
                       isActive
-                        ? "bg-white/25 text-white"
-                        : "bg-rose-500 text-white"
+                        ? "bg-[#E8C684] text-[#1E293B]"
+                        : "bg-rose-600 text-white"
                     )}
                   >
                     {tab.badgeCount}

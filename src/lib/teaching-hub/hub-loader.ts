@@ -2,7 +2,8 @@ import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
 import {
-  DEFAULT_TERM_OPTIONS,
+  compareAcademicTerms,
+  generateAcademicTermOptions,
   getDefaultAcademicTerm,
   type BoardCommentRow,
   type BoardPostRow,
@@ -109,7 +110,10 @@ export async function getTeachingHubData(params: {
       boardCommentsRes.error?.code === "42P01"
   );
 
-  const termSet = new Set<string>([selectedTerm, ...DEFAULT_TERM_OPTIONS]);
+  const termSet = new Set<string>([
+    selectedTerm,
+    ...generateAcademicTermOptions(),
+  ]);
   for (const row of termsRes.data ?? []) {
     if (row.academic_term) termSet.add(row.academic_term);
   }
@@ -122,7 +126,7 @@ export async function getTeachingHubData(params: {
 
   return {
     selectedTerm,
-    availableTerms: Array.from(termSet).sort((a, b) => b.localeCompare(a)),
+    availableTerms: Array.from(termSet).sort(compareAcademicTerms),
     teachers,
     classrooms: classroomsRes.data ?? [],
     lessons: lessonsRes.data ?? [],
