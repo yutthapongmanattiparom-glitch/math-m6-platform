@@ -2,6 +2,7 @@ import Link from "next/link";
 import { BookOpen, Edit3, MonitorPlay, Plus } from "lucide-react";
 import { CreateTopicDialog } from "@/components/lessons/create-topic-dialog";
 import { LessonRowActions } from "@/components/lessons/lesson-row-actions";
+import { TopicCardActions } from "@/components/lessons/topic-card-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,6 +12,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Toaster } from "@/components/ui/toaster";
 import { createClient } from "@/lib/supabase/server";
 import type { LessonRow, TopicRow } from "@/types/database";
 
@@ -104,9 +106,21 @@ export default async function TeacherLessonsPage() {
                         บทที่ {topic.chapter_order}: {topic.title}
                       </CardTitle>
                     </div>
-                    <CardDescription>
-                      {topicLessons.length} เรื่องย่อย
-                    </CardDescription>
+                    <div className="flex items-center gap-3">
+                      <CardDescription>
+                        {topicLessons.length} เรื่องย่อย
+                      </CardDescription>
+                      <TopicCardActions
+                        topic={{
+                          id: topic.id,
+                          title: topic.title,
+                          track: topic.track,
+                          chapter_order: topic.chapter_order,
+                          ipst_code: topic.ipst_code,
+                        }}
+                        lessonCount={topicLessons.length}
+                      />
+                    </div>
                   </div>
                 </CardHeader>
 
@@ -175,6 +189,7 @@ export default async function TeacherLessonsPage() {
           })}
         </div>
       )}
+      <Toaster />
     </div>
   );
 }

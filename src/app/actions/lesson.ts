@@ -2,8 +2,14 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { createTopicSchema, lessonSchema } from "@/lib/validations/lesson";
+import {
+  createTopicSchema,
+  deleteTopicSchema,
+  lessonSchema,
+  updateTopicSchema,
+} from "@/lib/validations/lesson";
 import type { Json, TopicRow } from "@/types/database";
 
 export interface TopicActionState {
@@ -119,6 +125,168 @@ export async function createTopicAction(
   return {
     success: `สร้างบท "${data.title}" เรียบร้อยแล้ว`,
     topic: data,
+  };
+}
+
+export async function updateTopicAction(
+  _prevState: TopicActionState,
+  formData: FormData
+): Promise<TopicActionState> {
+  const auth = await getTeacherProfile();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const parsed = updateTopicSchema.safeParse({
+    topicId: formData.get("topicId"),
+    track: formData.get("track"),
+    chapterOrder: formData.get("chapterOrder"),
+    title: formData.get("title"),
+    ipstCode: formData.get("ipstCode"),
+  });
+
+  if (!parsed.success) {
+    return {
+      error: parsed.error.issues[0]?.message ?? "ข้อมูลหัวข้อบทเรียนไม่ถูกต้อง",
+    };
+  }
+
+  const { topicId, track, chapterOrder, title, ipstCode } = parsed.data;
+  const admin = createAdminClient();
+
+  const { data: existing, error: fetchError } = await admin
+    .from("topics")
+    .select("id, school_id, title")
+    .eq("id", topicId)
+    .maybeSingle();
+
+  if (fetchError || !existing) {
+    return { error: "ไม่พบหัวข้อบทเรียนที่ต้องการแก้ไข" };
+  }
+
+  if (
+    existing.school_id !== null &&
+    existing.school_id !== auth.profile.school_id
+  ) {
+    return { error: "คุณไม่มีสิทธิ์แก้ไขหัวข้อบทเรียนของโรงเรียนอื่น" };
+  }
+
+  const { data, error } = await admin
+    .from("topics")
+    .update({
+      track,
+      chapter_order: chapterOrder,
+      title,
+      ipst_code: ipstCode,
+    })
+    .eq("id", topicId)
+    .select("*")
+    .single();
+
+  if (error || !data) {
+    console.error("[updateTopicAction] Failed to update topic:", {
+      topicId,
+      schoolId: auth.profile.school_id,
+      role: auth.profile.role,
+      code: error?.code,
+      message: error?.message,
+      details: error?.details,
+    });
+    return {
+      error: error
+        ? formatDbError("ไม่สามารถแก้ไขหัวข้อบทเรียนได้", error)
+        : "ไม่สามารถแก้ไขหัวข้อบทเรียนได้",
+    };
+  }
+
+  revalidatePath("/teacher/lessons");
+  revalidatePath("/teacher/lessons/new");
+  revalidatePath("/student/lessons");
+  return {
+    success: `แก้ไขบท "${data.title}" เรียบร้อยแล้ว`,
+    topic: data,
+  };
+}
+
+export async function deleteTopicAction(
+  topicId: string
+): Promise<TopicActionState> {
+  const auth = await getTeacherProfile();
+  if ("error" in auth) {
+    return { error: auth.error };
+  }
+
+  const parsed = deleteTopicSchema.safeParse({ topicId });
+  if (!parsed.success) {
+    return {
+      error: parsed.error.issues[0]?.message ?? "รหัสหัวข้อบทเรียนไม่ถูกต้อง",
+    };
+  }
+
+  const admin = createAdminClient();
+
+  const { data: existing, error: fetchError } = await admin
+    .from("topics")
+    .select("id, school_id, title")
+    .eq("id", parsed.data.topicId)
+    .maybeSingle();
+
+  if (fetchError || !existing) {
+    return { error: "ไม่พบหัวข้อบทเรียนที่ต้องการลบ" };
+  }
+
+  if (
+    existing.school_id !== null &&
+    existing.school_id !== auth.profile.school_id
+  ) {
+    return { error: "คุณไม่มีสิทธิ์ลบหัวข้อบทเรียนของโรงเรียนอื่น" };
+  }
+
+  // questions.topic_id uses ON DELETE RESTRICT — check first for a clear Thai error message
+  const { count: linkedQuestionCount, error: countError } = await admin
+    .from("questions")
+    .select("id", { count: "exact", head: true })
+    .eq("topic_id", existing.id);
+
+  if (countError) {
+    console.error("[deleteTopicAction] Failed to count linked questions:", {
+      topicId: existing.id,
+      code: countError.code,
+      message: countError.message,
+    });
+  } else if ((linkedQuestionCount ?? 0) > 0) {
+    return {
+      error: `ไม่สามารถลบบท "${existing.title}" ได้ เนื่องจากมีข้อสอบในคลังจำนวน ${linkedQuestionCount} ข้อที่ผูกกับบทเรียนนี้อยู่ กรุณาย้ายหรือลบข้อสอบที่เกี่ยวข้องก่อน`,
+    };
+  }
+
+  // lessons and skills cascade automatically (ON DELETE CASCADE); learning_resources sets topic_id to NULL
+  const { error } = await admin.from("topics").delete().eq("id", existing.id);
+
+  if (error) {
+    console.error("[deleteTopicAction] Failed to delete topic:", {
+      topicId: existing.id,
+      schoolId: auth.profile.school_id,
+      role: auth.profile.role,
+      code: error.code,
+      message: error.message,
+      details: error.details,
+    });
+    if (error.code === "23503") {
+      return {
+        error: `ไม่สามารถลบบท "${existing.title}" ได้ เนื่องจากยังมีข้อมูลอื่นอ้างอิงบทเรียนนี้อยู่`,
+      };
+    }
+    return {
+      error: formatDbError("ไม่สามารถลบหัวข้อบทเรียนได้", error),
+    };
+  }
+
+  revalidatePath("/teacher/lessons");
+  revalidatePath("/teacher/lessons/new");
+  revalidatePath("/student/lessons");
+  return {
+    success: `ลบบท "${existing.title}" เรียบร้อยแล้ว`,
   };
 }
 

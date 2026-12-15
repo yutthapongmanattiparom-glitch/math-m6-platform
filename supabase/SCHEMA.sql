@@ -643,8 +643,14 @@ CREATE POLICY "School users view global and own school topics"
 
 CREATE POLICY "Teachers manage own school topics"
   ON public.topics FOR ALL
-  USING (school_id = public.auth_school_id() AND public.auth_user_role() IN ('teacher', 'admin'))
-  WITH CHECK (school_id = public.auth_school_id() AND public.auth_user_role() IN ('teacher', 'admin'));
+  USING (
+    public.auth_user_role() IN ('teacher', 'admin')
+    AND (school_id IS NULL OR school_id = public.auth_school_id())
+  )
+  WITH CHECK (
+    public.auth_user_role() IN ('teacher', 'admin')
+    AND (school_id IS NULL OR school_id = public.auth_school_id())
+  );
 
 CREATE POLICY "Authenticated users view skills"
   ON public.skills FOR SELECT

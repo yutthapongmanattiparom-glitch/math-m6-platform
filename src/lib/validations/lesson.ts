@@ -24,6 +24,14 @@ export const createTopicSchema = z.object({
     .transform((val) => (val && val.length > 0 ? val : null)),
 });
 
+export const updateTopicSchema = createTopicSchema.extend({
+  topicId: z.string().uuid("รหัสหัวข้อบทเรียนไม่ถูกต้อง"),
+});
+
+export const deleteTopicSchema = z.object({
+  topicId: z.string().uuid("รหัสหัวข้อบทเรียนไม่ถูกต้อง"),
+});
+
 function optionalEmbedUrlSchema(label: string) {
   return z
     .string()
@@ -85,4 +93,5 @@ export const lessonSchema = z
   });
 
 export type CreateTopicInput = z.infer<typeof createTopicSchema>;
+export type UpdateTopicInput = z.infer<typeof updateTopicSchema>;
 export type LessonInput = z.infer<typeof lessonSchema>;
