@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, ArrowLeft, CalendarCheck, Users } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CalendarCheck, Coins, Users } from "lucide-react";
 import { ClassroomTabs } from "@/components/classroom/classroom-tabs";
+import { QuickAwardPointsDialog } from "@/components/classroom/quick-award-points-dialog";
 import {
   TeacherAssignmentsManager,
   type ClassroomAssignmentInfo,
@@ -38,6 +39,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Toaster } from "@/components/ui/toaster";
 import { assertCanManageClassroom } from "@/lib/auth/classroom-access";
 import { parseSubmissionAttachments } from "@/lib/classroom/assignments";
 import {
@@ -210,16 +212,27 @@ export default async function TeacherClassroomDetailPage({
     }
   >();
 
+  const pointBalanceByStudent = new Map<string, number>();
+
   if (studentIds.length > 0) {
-    const { data: profiles } = await supabase
-      .from("profiles")
-      .select(
-        "id, full_name, email, student_no, grade_level, room_no, classroom_seat_no"
-      )
-      .in("id", studentIds);
+    const [{ data: profiles }, { data: balances }] = await Promise.all([
+      supabase
+        .from("profiles")
+        .select(
+          "id, full_name, email, student_no, grade_level, room_no, classroom_seat_no"
+        )
+        .in("id", studentIds),
+      supabase
+        .from("student_point_balances")
+        .select("student_id, balance")
+        .in("student_id", studentIds),
+    ]);
 
     for (const profile of profiles ?? []) {
       profileMap.set(profile.id, profile);
+    }
+    for (const row of balances ?? []) {
+      pointBalanceByStudent.set(row.student_id, row.balance);
     }
   }
 
@@ -579,41 +592,60 @@ export default async function TeacherClassroomDetailPage({
                         <TableHead className="w-36">รหัสนักเรียน</TableHead>
                         <TableHead>ชื่อ-นามสกุล</TableHead>
                         <TableHead className="w-28">ชั้น/ห้อง</TableHead>
+                        <TableHead className="w-28">แต้มพิเศษ</TableHead>
                         <TableHead>อีเมล</TableHead>
                         <TableHead className="w-36">วันที่เข้าร่วม</TableHead>
                         <TableHead className="text-right">จัดการ</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {students.map((student) => (
-                        <TableRow key={student.studentId}>
-                          <TableCell className="font-medium">
-                            {student.seatNo ?? "-"}
-                          </TableCell>
-                          <TableCell className="font-mono text-xs">
-                            {student.studentNo ?? "-"}
-                          </TableCell>
-                          <TableCell className="font-medium">
-                            {student.fullName}
-                          </TableCell>
-                          <TableCell>
-                            {formatGradeRoom(student.gradeLevel, student.roomNo)}
-                          </TableCell>
-                          <TableCell className="text-muted-foreground">
-                            {student.email}
-                          </TableCell>
-                          <TableCell className="text-muted-foreground">
-                            {formatThaiDate(student.enrolledAt)}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <RemoveStudentButton
-                              classroomId={classroom.id}
-                              studentId={student.studentId}
-                              studentName={student.fullName}
-                            />
-                          </TableCell>
-                        </TableRow>
-                      ))}
+                      {students.map((student) => {
+                        const studentBalance =
+                          pointBalanceByStudent.get(student.studentId) ?? 0;
+                        return (
+                          <TableRow key={student.studentId}>
+                            <TableCell className="font-medium">
+                              {student.seatNo ?? "-"}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs">
+                              {student.studentNo ?? "-"}
+                            </TableCell>
+                            <TableCell className="font-medium">
+                              {student.fullName}
+                            </TableCell>
+                            <TableCell>
+                              {formatGradeRoom(student.gradeLevel, student.roomNo)}
+                            </TableCell>
+                            <TableCell>
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 font-geist text-xs font-bold tabular-nums text-amber-800">
+                                <Coins className="h-3 w-3 text-amber-600" />
+                                {studentBalance.toLocaleString("th-TH")}
+                              </span>
+                            </TableCell>
+                            <TableCell className="text-muted-foreground">
+                              {student.email}
+                            </TableCell>
+                            <TableCell className="text-muted-foreground">
+                              {formatThaiDate(student.enrolledAt)}
+                            </TableCell>
+                            <TableCell className="text-right">
+                              <div className="inline-flex items-center justify-end gap-1.5">
+                                <QuickAwardPointsDialog
+                                  classroomId={classroom.id}
+                                  studentId={student.studentId}
+                                  studentName={student.fullName}
+                                  currentBalance={studentBalance}
+                                />
+                                <RemoveStudentButton
+                                  classroomId={classroom.id}
+                                  studentId={student.studentId}
+                                  studentName={student.fullName}
+                                />
+                              </div>
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
                     </TableBody>
                   </Table>
                 </div>
@@ -674,6 +706,7 @@ export default async function TeacherClassroomDetailPage({
           report={loadedReport.report}
         />
       ) : null}
+      <Toaster />
     </div>
   );
 }

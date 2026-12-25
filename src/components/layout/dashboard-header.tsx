@@ -22,6 +22,8 @@ import {
   School,
   Settings,
   ShieldCheck,
+  ShoppingBag,
+  Sparkles,
   UserCog,
   Users,
   Wrench,
@@ -165,6 +167,13 @@ export function DashboardHeader({
           ]
         : [
             {
+              href: "/student/profile",
+              label: "โปรไฟล์และตัวละคร",
+              icon: Sparkles,
+              active: pathname.startsWith("/student/profile"),
+              badgeCount: 0,
+            },
+            {
               href: "/student/dashboard",
               label: "ห้องเรียน",
               icon: School,
@@ -252,6 +261,12 @@ export function DashboardHeader({
               label: "จัดการเครื่องมืออื่นๆ",
               icon: ShieldCheck,
               active: pathname.startsWith("/admin/tools"),
+            },
+            {
+              href: "/admin/shop",
+              label: "ร้านค้าไอเทม (Catalog)",
+              icon: ShoppingBag,
+              active: pathname.startsWith("/admin/shop"),
             },
           ]
         : [],

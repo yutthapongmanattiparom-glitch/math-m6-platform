@@ -9,6 +9,7 @@ import {
   CalendarCheck,
   CheckCheck,
   CheckCircle2,
+  Coins,
   Loader2,
   Pencil,
   Plus,
@@ -135,6 +136,11 @@ export function TeacherAttendanceManager({
   );
   const [onlyAtRisk, setOnlyAtRisk] = useState(false);
 
+  // Auto-award bonus points settings when saving attendance
+  const [autoPointsEnabled, setAutoPointsEnabled] = useState(true);
+  const [presentBonusPoints, setPresentBonusPoints] = useState("5");
+  const [lateBonusPoints, setLateBonusPoints] = useState("2");
+
   // Feedback banner
   const [feedback, setFeedback] = useState<{
     type: "success" | "error";
@@ -239,6 +245,11 @@ export function TeacherAttendanceManager({
         classroomId,
         sessionId: activeSession.id,
         records: payloadRecords,
+        autoPoints: {
+          enabled: autoPointsEnabled,
+          presentPoints: Math.max(0, Number(presentBonusPoints) || 0),
+          latePoints: Math.max(0, Number(lateBonusPoints) || 0),
+        },
       });
 
       if (res.error) {
@@ -568,16 +579,60 @@ export function TeacherAttendanceManager({
             </div>
 
             {activeSession && students.length > 0 ? (
-              <div className="flex flex-wrap items-center gap-2 text-xs">
-                {STATUS_OPTIONS.map((st) => (
-                  <Badge
-                    key={st}
-                    variant="outline"
-                    className={cn("tabular-nums", ATTENDANCE_STATUS_META[st].badgeClass)}
-                  >
-                    {ATTENDANCE_STATUS_META[st].label}: {activeSessionCounts[st]}
-                  </Badge>
-                ))}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-3.5 py-2.5 text-xs">
+                  <label className="inline-flex cursor-pointer items-center gap-2 font-semibold text-amber-900">
+                    <input
+                      type="checkbox"
+                      checked={autoPointsEnabled}
+                      onChange={(e) => setAutoPointsEnabled(e.target.checked)}
+                      className="h-4 w-4 rounded border-amber-400 text-[#1E40AF]"
+                    />
+                    <Coins className="h-4 w-4 text-amber-600" />
+                    <span>แจกแต้มพิเศษอัตโนมัติเมื่อบันทึกเช็กชื่อ</span>
+                  </label>
+
+                  {autoPointsEnabled ? (
+                    <div className="flex flex-wrap items-center gap-3 text-amber-900">
+                      <span className="inline-flex items-center gap-1.5">
+                        มาเรียน
+                        <Input
+                          type="number"
+                          min={0}
+                          max={50}
+                          value={presentBonusPoints}
+                          onChange={(e) => setPresentBonusPoints(e.target.value)}
+                          className="h-7 w-16 bg-white px-2 text-center text-xs font-bold"
+                        />
+                        แต้ม
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        มาสาย
+                        <Input
+                          type="number"
+                          min={0}
+                          max={50}
+                          value={lateBonusPoints}
+                          onChange={(e) => setLateBonusPoints(e.target.value)}
+                          className="h-7 w-16 bg-white px-2 text-center text-xs font-bold"
+                        />
+                        แต้ม
+                      </span>
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  {STATUS_OPTIONS.map((st) => (
+                    <Badge
+                      key={st}
+                      variant="outline"
+                      className={cn("tabular-nums", ATTENDANCE_STATUS_META[st].badgeClass)}
+                    >
+                      {ATTENDANCE_STATUS_META[st].label}: {activeSessionCounts[st]}
+                    </Badge>
+                  ))}
+                </div>
               </div>
             ) : null}
           </CardHeader>

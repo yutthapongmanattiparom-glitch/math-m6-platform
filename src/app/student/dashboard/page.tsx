@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, BookOpen, Calendar, CheckCircle2, FolderOpen } from "lucide-react";
+import { ArrowRight, BookOpen, Calendar, CheckCircle2, FolderOpen, Sparkles } from "lucide-react";
 import {
   StudentMasteryCard,
   type StudentTopicMasteryItem,
@@ -202,7 +202,13 @@ export default async function StudentDashboardPage() {
               เข้าร่วมห้องเรียน ตรวจสอบเวลาเรียน และติดตามรายวิชาคณิตศาสตร์ ม.6 ของคุณ
             </p>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href="/student/profile">
+              <Button className="bg-[#1E40AF] hover:bg-[#1D4ED8]">
+                <Sparkles className="h-4 w-4" />
+                <span>โปรไฟล์และตัวละคร</span>
+              </Button>
+            </Link>
             <div className="folder-accent-block px-4 py-2.5 text-center">
               <p className="font-geist text-2xl font-bold tabular-nums text-[#1E293B]">
                 {enrolledClassrooms.length}

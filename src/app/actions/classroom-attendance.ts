@@ -39,6 +39,13 @@ const saveRecordsSchema = z.object({
       })
     )
     .min(1, "ไม่มีรายชื่อนักเรียนที่จะบันทึก"),
+  autoPoints: z
+    .object({
+      enabled: z.boolean().default(true),
+      presentPoints: z.coerce.number().int().min(0).max(50).default(5),
+      latePoints: z.coerce.number().int().min(0).max(50).default(2),
+    })
+    .optional(),
 });
 
 function formatDbError(
@@ -176,7 +183,12 @@ export async function saveAttendanceRecordsAction(input: {
     status: "present" | "late" | "excused" | "absent";
     note?: string;
   }>;
-}): Promise<{ error?: string; success?: string }> {
+  autoPoints?: {
+    enabled: boolean;
+    presentPoints: number;
+    latePoints: number;
+  };
+}): Promise<{ error?: string; success?: string; pointsAwardedCount?: number }> {
   const parsed = saveRecordsSchema.safeParse(input);
   if (!parsed.success) {
     return {
@@ -208,8 +220,110 @@ export async function saveAttendanceRecordsAction(input: {
     return { error: formatDbError("ไม่สามารถบันทึกการเช็คชื่อได้", error) };
   }
 
+  // Sync to public.attendance_records & auto-award bonus points (best-effort if migration exists)
+  let pointsAwardedCount = 0;
+  const { data: sessionInfo } = await access.supabase
+    .from("classroom_attendance_sessions")
+    .select("session_date, period_no, topic")
+    .eq("id", d.sessionId)
+    .maybeSingle();
+
+  if (sessionInfo) {
+    const syncRows = d.records.map((r) => ({
+      classroom_id: d.classroomId,
+      student_id: r.studentId,
+      attendance_date: sessionInfo.session_date,
+      period_no: sessionInfo.period_no,
+      status: (r.status === "excused" ? "leave" : r.status) as
+        | "present"
+        | "late"
+        | "absent"
+        | "leave",
+      note: r.note || null,
+      recorded_by: access.profile.id,
+    }));
+
+    const { error: syncError } = await access.supabase
+      .from("attendance_records")
+      .upsert(syncRows, {
+        onConflict: "classroom_id,student_id,attendance_date,period_no",
+      });
+
+    if (syncError && syncError.code !== "42P01" && syncError.code !== "PGRST205") {
+      console.warn("[saveAttendanceRecordsAction] attendance_records sync warning:", syncError);
+    }
+
+    const autoPoints = d.autoPoints ?? {
+      enabled: true,
+      presentPoints: 5,
+      latePoints: 2,
+    };
+
+    if (autoPoints.enabled) {
+      const refKey = `attendance:${d.sessionId}`;
+      const { data: existingTx } = await access.supabase
+        .from("point_transactions")
+        .select("student_id")
+        .eq("reference_key", refKey);
+
+      const alreadyAwarded = new Set(
+        (existingTx ?? []).map((tx) => tx.student_id)
+      );
+
+      const pointRows: Array<{
+        student_id: string;
+        classroom_id: string;
+        amount: number;
+        source_type: "attendance";
+        reason: string;
+        reference_key: string;
+        awarded_by: string;
+      }> = [];
+
+      for (const r of d.records) {
+        if (alreadyAwarded.has(r.studentId)) continue;
+        const pts =
+          r.status === "present"
+            ? autoPoints.presentPoints
+            : r.status === "late"
+              ? autoPoints.latePoints
+              : 0;
+        if (pts <= 0) continue;
+
+        const statusLabel = r.status === "present" ? "มาเรียนตรงเวลา" : "มาเรียน (สาย)";
+        pointRows.push({
+          student_id: r.studentId,
+          classroom_id: d.classroomId,
+          amount: pts,
+          source_type: "attendance",
+          reason: `เช็กชื่อ${statusLabel} (${sessionInfo.session_date} คาบ ${sessionInfo.period_no})`,
+          reference_key: refKey,
+          awarded_by: access.profile.id,
+        });
+      }
+
+      if (pointRows.length > 0) {
+        const { error: ptError } = await access.supabase
+          .from("point_transactions")
+          .insert(pointRows);
+
+        if (!ptError) {
+          pointsAwardedCount = pointRows.length;
+        } else if (ptError.code !== "42P01" && ptError.code !== "PGRST205") {
+          console.warn("[saveAttendanceRecordsAction] Auto points warning:", ptError);
+        }
+      }
+    }
+  }
+
   revalidateClassroomPaths(d.classroomId);
+  revalidatePath("/student/profile");
+  const pointsSuffix =
+    pointsAwardedCount > 0
+      ? ` และแจกแต้มพิเศษอัตโนมัติให้นักเรียน ${pointsAwardedCount} คน`
+      : "";
   return {
-    success: `บันทึกการเช็คชื่อนักเรียน ${rows.length} คนเรียบร้อยแล้ว`,
+    success: `บันทึกการเช็คชื่อนักเรียน ${rows.length} คนเรียบร้อยแล้ว${pointsSuffix}`,
+    pointsAwardedCount,
   };
 }

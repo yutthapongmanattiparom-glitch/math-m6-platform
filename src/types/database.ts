@@ -15,6 +15,33 @@ export type LearningResourceClassroomRow =
   Database["public"]["Tables"]["learning_resource_classrooms"]["Row"];
 
 export type AttendanceStatus = "present" | "late" | "excused" | "absent";
+export type GamifiedAttendanceStatus = "present" | "late" | "absent" | "leave";
+export type PointTransactionSourceType =
+  | "attendance"
+  | "teacher_award"
+  | "shop_purchase"
+  | "system_bonus";
+export type ShopItemCategory =
+  | "bg"
+  | "mount"
+  | "outfit"
+  | "hat"
+  | "accessory"
+  | "pet";
+export type ShopItemRarity = "common" | "rare" | "epic";
+export type AvatarBaseCharacter = "male" | "female";
+
+export type AttendanceRecordRow =
+  Database["public"]["Tables"]["attendance_records"]["Row"];
+export type PointTransactionRow =
+  Database["public"]["Tables"]["point_transactions"]["Row"];
+export type ShopItemRow = Database["public"]["Tables"]["shop_items"]["Row"];
+export type StudentInventoryRow =
+  Database["public"]["Tables"]["student_inventory"]["Row"];
+export type StudentAvatarRow =
+  Database["public"]["Tables"]["student_avatars"]["Row"];
+export type StudentPointBalanceRow =
+  Database["public"]["Views"]["student_point_balances"]["Row"];
 export type GradeCategoryKey =
   | "pre_midterm"
   | "midterm"
@@ -1845,14 +1872,220 @@ export type Database = {
         };
         Relationships: [];
       };
+      attendance_records: {
+        Row: {
+          id: string;
+          classroom_id: string;
+          student_id: string;
+          attendance_date: string;
+          period_no: number;
+          status: GamifiedAttendanceStatus;
+          note: string | null;
+          recorded_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          classroom_id: string;
+          student_id: string;
+          attendance_date: string;
+          period_no?: number;
+          status: GamifiedAttendanceStatus;
+          note?: string | null;
+          recorded_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          classroom_id?: string;
+          student_id?: string;
+          attendance_date?: string;
+          period_no?: number;
+          status?: GamifiedAttendanceStatus;
+          note?: string | null;
+          recorded_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      point_transactions: {
+        Row: {
+          id: string;
+          student_id: string;
+          classroom_id: string | null;
+          amount: number;
+          source_type: PointTransactionSourceType;
+          reason: string;
+          reference_key: string | null;
+          awarded_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          student_id: string;
+          classroom_id?: string | null;
+          amount: number;
+          source_type?: PointTransactionSourceType;
+          reason: string;
+          reference_key?: string | null;
+          awarded_by?: string | null;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          student_id?: string;
+          classroom_id?: string | null;
+          amount?: number;
+          source_type?: PointTransactionSourceType;
+          reason?: string;
+          reference_key?: string | null;
+          awarded_by?: string | null;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      shop_items: {
+        Row: {
+          id: string;
+          code: string;
+          name: string;
+          description: string | null;
+          category: ShopItemCategory;
+          rarity: ShopItemRarity;
+          price: number;
+          image_url: string;
+          front_image_url: string | null;
+          is_active: boolean;
+          sort_order: number;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          code: string;
+          name: string;
+          description?: string | null;
+          category: ShopItemCategory;
+          rarity?: ShopItemRarity;
+          price: number;
+          image_url: string;
+          front_image_url?: string | null;
+          is_active?: boolean;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Update: {
+          id?: string;
+          code?: string;
+          name?: string;
+          description?: string | null;
+          category?: ShopItemCategory;
+          rarity?: ShopItemRarity;
+          price?: number;
+          image_url?: string;
+          front_image_url?: string | null;
+          is_active?: boolean;
+          sort_order?: number;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
+      student_inventory: {
+        Row: {
+          id: string;
+          student_id: string;
+          item_id: string;
+          purchased_at: string;
+        };
+        Insert: {
+          id?: string;
+          student_id: string;
+          item_id: string;
+          purchased_at?: string;
+        };
+        Update: {
+          id?: string;
+          student_id?: string;
+          item_id?: string;
+          purchased_at?: string;
+        };
+        Relationships: [];
+      };
+      student_avatars: {
+        Row: {
+          student_id: string;
+          base_character: AvatarBaseCharacter;
+          bg_item_id: string | null;
+          mount_item_id: string | null;
+          outfit_item_id: string | null;
+          hat_item_id: string | null;
+          accessory_item_id: string | null;
+          pet_item_id: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          student_id: string;
+          base_character?: AvatarBaseCharacter;
+          bg_item_id?: string | null;
+          mount_item_id?: string | null;
+          outfit_item_id?: string | null;
+          hat_item_id?: string | null;
+          accessory_item_id?: string | null;
+          pet_item_id?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          student_id?: string;
+          base_character?: AvatarBaseCharacter;
+          bg_item_id?: string | null;
+          mount_item_id?: string | null;
+          outfit_item_id?: string | null;
+          hat_item_id?: string | null;
+          accessory_item_id?: string | null;
+          pet_item_id?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
-    Views: Record<string, never>;
+    Views: {
+      student_point_balances: {
+        Row: {
+          student_id: string;
+          balance: number;
+          total_earned: number;
+          total_spent: number;
+        };
+        Relationships: [];
+      };
+    };
     Functions: {
       join_classroom_by_code: {
         Args: {
           p_join_code: string;
         };
         Returns: string;
+      };
+      purchase_shop_item: {
+        Args: {
+          p_item_id: string;
+        };
+        Returns: Json;
+      };
+      update_avatar_base: {
+        Args: {
+          p_base_character: string;
+        };
+        Returns: Json;
+      };
+      equip_avatar_item: {
+        Args: {
+          p_category: string;
+          p_item_id: string | null;
+        };
+        Returns: Json;
       };
     };
     Enums: {

@@ -22,6 +22,16 @@ export type CreateSchoolUserInput = z.infer<typeof createUserSchema>;
 
 const uuidSchema = z.string().uuid();
 
+const adminResetPasswordSchema = z.object({
+  targetUserId: z.string().uuid("รหัสผู้ใช้งานไม่ถูกต้อง"),
+  newPassword: z
+    .string()
+    .min(6, "รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร")
+    .max(128, "รหัสผ่านใหม่ต้องไม่เกิน 128 ตัวอักษร"),
+});
+
+export type AdminResetPasswordInput = z.infer<typeof adminResetPasswordSchema>;
+
 export async function createSchoolUserAction(
   input: CreateSchoolUserInput
 ): Promise<{ error?: string; success?: string }> {
@@ -279,6 +289,84 @@ export async function deleteSchoolUserAction(
   revalidatePath("/teacher/dashboard");
   return {
     success: `ลบบัญชี "${targetProfile.full_name}" เรียบร้อยแล้ว`,
+  };
+}
+
+export async function adminResetUserPassword(
+  input: AdminResetPasswordInput
+): Promise<{ error?: string; success?: string }> {
+  const parsed = adminResetPasswordSchema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      error: parsed.error.issues[0]?.message ?? "ข้อมูลการรีเซ็ตรหัสผ่านไม่ถูกต้อง",
+    };
+  }
+
+  const { targetUserId, newPassword } = parsed.data;
+
+  const supabase = await createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user) {
+    return { error: "เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่" };
+  }
+
+  const { data: callerProfile } = await supabase
+    .from("profiles")
+    .select("id, school_id, role")
+    .eq("id", user.id)
+    .maybeSingle();
+
+  if (!callerProfile || callerProfile.role !== "admin") {
+    return {
+      error: "เฉพาะผู้ดูแลระบบ (Admin) เท่านั้นที่สามารถรีเซ็ตรหัสผ่านผู้ใช้ได้",
+    };
+  }
+
+  const admin = createAdminClient();
+  const { data: targetProfile } = await admin
+    .from("profiles")
+    .select("id, school_id, role, full_name, email")
+    .eq("id", targetUserId)
+    .maybeSingle();
+
+  if (!targetProfile || targetProfile.school_id !== callerProfile.school_id) {
+    return { error: "ไม่พบผู้ใช้งานในโรงเรียนของคุณ หรือไม่มีสิทธิ์เข้าถึงบัญชีนี้" };
+  }
+
+  if (targetProfile.role === "admin") {
+    return { error: "ไม่อนุญาตให้รีเซ็ตรหัสผ่านบัญชีผู้ดูแลระบบ (Admin) ผ่านหน้านี้" };
+  }
+
+  const { error: updateError } = await admin.auth.admin.updateUserById(
+    targetUserId,
+    { password: newPassword }
+  );
+
+  if (updateError) {
+    console.error("[adminResetUserPassword] Auth update error:", updateError);
+    return { error: "ไม่สามารถอัปเดตรหัสผ่านได้ กรุณาลองใหม่อีกครั้ง" };
+  }
+
+  // Record audit trail without storing the plaintext password
+  await admin.from("audit_logs").insert({
+    school_id: callerProfile.school_id,
+    actor_id: callerProfile.id,
+    action: "ADMIN_RESET_PASSWORD",
+    target_table: "profiles",
+    target_id: targetUserId,
+    metadata_json: {
+      target_role: targetProfile.role,
+      target_email: targetProfile.email,
+      target_name: targetProfile.full_name,
+    },
+  });
+
+  revalidatePath("/teacher/users");
+  return {
+    success: `รีเซ็ตรหัสผ่านของ "${targetProfile.full_name}" เรียบร้อยแล้ว`,
   };
 }
 

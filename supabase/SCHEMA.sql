@@ -1065,3 +1065,81 @@ CREATE POLICY "Students view own classroom learning resource mappings"
     public.auth_user_role() = 'student'
     AND public.is_student_enrolled(classroom_id)
   );
+
+-- ----------------------------------------------------------------------------
+-- Group 9: Gamified Student Profile, Attendance Records & Point Shop
+-- (Full idempotent migration in supabase/migrations/20260501_gamified_student_profile.sql)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.attendance_records (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  classroom_id UUID NOT NULL REFERENCES public.classrooms(id) ON DELETE CASCADE,
+  student_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  attendance_date DATE NOT NULL,
+  period_no SMALLINT NOT NULL DEFAULT 1 CHECK (period_no BETWEEN 1 AND 12),
+  status TEXT NOT NULL CHECK (status IN ('present', 'late', 'absent', 'leave')),
+  note TEXT,
+  recorded_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (classroom_id, student_id, attendance_date, period_no)
+);
+
+CREATE TABLE IF NOT EXISTS public.point_transactions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  student_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  classroom_id UUID REFERENCES public.classrooms(id) ON DELETE SET NULL,
+  amount INT NOT NULL CHECK (amount <> 0),
+  source_type TEXT NOT NULL DEFAULT 'teacher_award'
+    CHECK (source_type IN ('attendance', 'teacher_award', 'shop_purchase', 'system_bonus')),
+  reason TEXT NOT NULL,
+  reference_key TEXT,
+  awarded_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.shop_items (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  code TEXT NOT NULL UNIQUE,
+  name TEXT NOT NULL,
+  description TEXT,
+  category TEXT NOT NULL CHECK (category IN ('bg', 'mount', 'outfit', 'hat', 'accessory', 'pet')),
+  rarity TEXT NOT NULL DEFAULT 'common' CHECK (rarity IN ('common', 'rare', 'epic')),
+  price INT NOT NULL CHECK (price >= 0),
+  image_url TEXT NOT NULL,
+  front_image_url TEXT,
+  is_active BOOLEAN NOT NULL DEFAULT true,
+  sort_order INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.student_inventory (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  student_id UUID NOT NULL REFERENCES public.profiles(id) ON DELETE CASCADE,
+  item_id UUID NOT NULL REFERENCES public.shop_items(id) ON DELETE CASCADE,
+  purchased_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  UNIQUE (student_id, item_id)
+);
+
+CREATE TABLE IF NOT EXISTS public.student_avatars (
+  student_id UUID PRIMARY KEY REFERENCES public.profiles(id) ON DELETE CASCADE,
+  base_character TEXT NOT NULL DEFAULT 'male' CHECK (base_character IN ('male', 'female')),
+  bg_item_id UUID REFERENCES public.shop_items(id) ON DELETE SET NULL,
+  mount_item_id UUID REFERENCES public.shop_items(id) ON DELETE SET NULL,
+  outfit_item_id UUID REFERENCES public.shop_items(id) ON DELETE SET NULL,
+  hat_item_id UUID REFERENCES public.shop_items(id) ON DELETE SET NULL,
+  accessory_item_id UUID REFERENCES public.shop_items(id) ON DELETE SET NULL,
+  pet_item_id UUID REFERENCES public.shop_items(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+CREATE OR REPLACE VIEW public.student_point_balances
+WITH (security_invoker = true) AS
+SELECT
+  p.id AS student_id,
+  COALESCE(SUM(pt.amount), 0)::INT AS balance,
+  COALESCE(SUM(CASE WHEN pt.amount > 0 THEN pt.amount ELSE 0 END), 0)::INT AS total_earned,
+  COALESCE(SUM(CASE WHEN pt.amount < 0 THEN -pt.amount ELSE 0 END), 0)::INT AS total_spent
+FROM public.profiles p
+LEFT JOIN public.point_transactions pt ON pt.student_id = p.id
+WHERE p.role = 'student'
+GROUP BY p.id;
