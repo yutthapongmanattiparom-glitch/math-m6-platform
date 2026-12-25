@@ -85,3 +85,29 @@ export const updateStudentOwnProfileSchema = z.object({
 export type UpdateStudentOwnProfileInput = z.input<
   typeof updateStudentOwnProfileSchema
 >;
+
+export const pointSettingsSchema = z.object({
+  presentPoints: z.coerce
+    .number()
+    .int("แต้มมาเรียนต้องเป็นจำนวนเต็ม")
+    .min(0, "แต้มมาเรียนต้องไม่น้อยกว่า 0")
+    .max(500, "แต้มมาเรียนต้องไม่เกิน 500"),
+  latePoints: z.coerce
+    .number()
+    .int("แต้มมาสายต้องเป็นจำนวนเต็ม")
+    .min(0, "แต้มมาสายต้องไม่น้อยกว่า 0")
+    .max(500, "แต้มมาสายต้องไม่เกิน 500"),
+  excusedPoints: z.coerce
+    .number()
+    .int("แต้มลาต้องเป็นจำนวนเต็ม")
+    .min(0, "แต้มลาต้องไม่น้อยกว่า 0")
+    .max(500, "แต้มลาต้องไม่เกิน 500"),
+  absentPoints: z.coerce
+    .number()
+    .int("แต้มขาดเรียนต้องเป็นจำนวนเต็ม")
+    .min(0, "แต้มขาดเรียนต้องไม่น้อยกว่า 0")
+    .max(500, "แต้มขาดเรียนต้องไม่เกิน 500"),
+});
+
+export type PointSettingsInput = z.input<typeof pointSettingsSchema>;
+export type PointSettingsValues = z.infer<typeof pointSettingsSchema>;

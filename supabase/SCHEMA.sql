@@ -1143,3 +1143,13 @@ FROM public.profiles p
 LEFT JOIN public.point_transactions pt ON pt.student_id = p.id
 WHERE p.role = 'student'
 GROUP BY p.id;
+
+CREATE TABLE IF NOT EXISTS public.gamification_point_settings (
+  id TEXT PRIMARY KEY DEFAULT 'default',
+  present_points INT NOT NULL DEFAULT 5 CHECK (present_points >= 0),
+  late_points INT NOT NULL DEFAULT 2 CHECK (late_points >= 0),
+  excused_points INT NOT NULL DEFAULT 0 CHECK (excused_points >= 0),
+  absent_points INT NOT NULL DEFAULT 0 CHECK (absent_points >= 0),
+  updated_by UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);

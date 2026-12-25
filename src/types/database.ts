@@ -42,6 +42,8 @@ export type StudentAvatarRow =
   Database["public"]["Tables"]["student_avatars"]["Row"];
 export type StudentPointBalanceRow =
   Database["public"]["Views"]["student_point_balances"]["Row"];
+export type GamificationPointSettingsRow =
+  Database["public"]["Tables"]["gamification_point_settings"]["Row"];
 export type GradeCategoryKey =
   | "pre_midterm"
   | "midterm"
@@ -2045,6 +2047,36 @@ export type Database = {
           hat_item_id?: string | null;
           accessory_item_id?: string | null;
           pet_item_id?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+      gamification_point_settings: {
+        Row: {
+          id: string;
+          present_points: number;
+          late_points: number;
+          excused_points: number;
+          absent_points: number;
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          present_points?: number;
+          late_points?: number;
+          excused_points?: number;
+          absent_points?: number;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          id?: string;
+          present_points?: number;
+          late_points?: number;
+          excused_points?: number;
+          absent_points?: number;
+          updated_by?: string | null;
           updated_at?: string;
         };
         Relationships: [];

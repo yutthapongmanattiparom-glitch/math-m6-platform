@@ -10,6 +10,7 @@ import {
   CalendarRange,
   ChevronDown,
   ClipboardList,
+  Coins,
   FileQuestion,
   FileText,
   FolderOpen,
@@ -267,6 +268,12 @@ export function DashboardHeader({
               label: "ร้านค้าไอเทม (Catalog)",
               icon: ShoppingBag,
               active: pathname.startsWith("/admin/shop"),
+            },
+            {
+              href: "/admin/points",
+              label: "ตั้งค่าแต้ม (Points)",
+              icon: Coins,
+              active: pathname.startsWith("/admin/points"),
             },
           ]
         : [],

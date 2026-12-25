@@ -2,7 +2,9 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { getPointSettings } from "@/app/actions/point-settings";
 import { assertCanManageClassroom } from "@/lib/auth/classroom-access";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 const sessionSchema = z.object({
   classroomId: z.string().uuid("รหัสห้องเรียนไม่ถูกต้อง"),
@@ -253,22 +255,50 @@ export async function saveAttendanceRecordsAction(input: {
       console.warn("[saveAttendanceRecordsAction] attendance_records sync warning:", syncError);
     }
 
-    const autoPoints = d.autoPoints ?? {
-      enabled: true,
-      presentPoints: 5,
-      latePoints: 2,
-    };
+    const { settings: globalPointSettings } = await getPointSettings();
+    const autoPointsEnabled = d.autoPoints?.enabled ?? true;
+    const rateByStatus = {
+      present: d.autoPoints?.presentPoints ?? globalPointSettings.presentPoints,
+      late: d.autoPoints?.latePoints ?? globalPointSettings.latePoints,
+      excused: globalPointSettings.excusedPoints,
+      absent: globalPointSettings.absentPoints,
+    } as const;
 
-    if (autoPoints.enabled) {
-      const refKey = `attendance:${d.sessionId}`;
-      const { data: existingTx } = await access.supabase
+    const statusLabelMap = {
+      present: "มาเรียน",
+      late: "มาสาย",
+      excused: "ลา",
+      absent: "ขาดเรียน",
+    } as const;
+
+    if (autoPointsEnabled) {
+      const admin = createAdminClient();
+      const baseRefKey = `attendance:${d.sessionId}`;
+
+      // Fetch all existing base + adjustment transactions for this session to compute exact net awarded per student
+      const { data: existingTx } = await admin
         .from("point_transactions")
-        .select("student_id")
-        .eq("reference_key", refKey);
+        .select("student_id, amount, reference_key")
+        .like("reference_key", `${baseRefKey}%`);
 
-      const alreadyAwarded = new Set(
-        (existingTx ?? []).map((tx) => tx.student_id)
-      );
+      const netAwardedByStudent = new Map<string, number>();
+      const hasBaseRefByStudent = new Set<string>();
+
+      for (const tx of existingTx ?? []) {
+        if (
+          tx.reference_key !== baseRefKey &&
+          !tx.reference_key?.startsWith(`${baseRefKey}:adj:`)
+        ) {
+          continue;
+        }
+        netAwardedByStudent.set(
+          tx.student_id,
+          (netAwardedByStudent.get(tx.student_id) ?? 0) + tx.amount
+        );
+        if (tx.reference_key === baseRefKey) {
+          hasBaseRefByStudent.add(tx.student_id);
+        }
+      }
 
       const pointRows: Array<{
         student_id: string;
@@ -280,30 +310,37 @@ export async function saveAttendanceRecordsAction(input: {
         awarded_by: string;
       }> = [];
 
+      const adjStamp = Date.now();
       for (const r of d.records) {
-        if (alreadyAwarded.has(r.studentId)) continue;
-        const pts =
-          r.status === "present"
-            ? autoPoints.presentPoints
-            : r.status === "late"
-              ? autoPoints.latePoints
-              : 0;
-        if (pts <= 0) continue;
+        const targetPts = rateByStatus[r.status];
+        const prevNet = netAwardedByStudent.get(r.studentId) ?? 0;
+        const delta = targetPts - prevNet;
 
-        const statusLabel = r.status === "present" ? "มาเรียนตรงเวลา" : "มาเรียน (สาย)";
+        // Idempotent: skip when delta is 0 (no duplicate points on repeated saves)
+        if (delta === 0) continue;
+
+        const isAdjustment = hasBaseRefByStudent.has(r.studentId);
+        const refKey = isAdjustment
+          ? `${baseRefKey}:adj:${adjStamp}:${r.status}`
+          : baseRefKey;
+        const reason = isAdjustment
+          ? `ปรับแต้มเช็กชื่อย้อนหลัง (${statusLabelMap[r.status]} • ${sessionInfo.session_date} คาบ ${sessionInfo.period_no})`
+          : `เช็กชื่อ${statusLabelMap[r.status]} (${sessionInfo.session_date} คาบ ${sessionInfo.period_no})`;
+
         pointRows.push({
           student_id: r.studentId,
           classroom_id: d.classroomId,
-          amount: pts,
+          amount: delta,
           source_type: "attendance",
-          reason: `เช็กชื่อ${statusLabel} (${sessionInfo.session_date} คาบ ${sessionInfo.period_no})`,
+          reason,
           reference_key: refKey,
           awarded_by: access.profile.id,
         });
       }
 
       if (pointRows.length > 0) {
-        const { error: ptError } = await access.supabase
+        // Inserting into point_transactions automatically updates the student_point_balances view (balance, total_earned)
+        const { error: ptError } = await admin
           .from("point_transactions")
           .insert(pointRows);
 
